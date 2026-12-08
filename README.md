@@ -164,7 +164,7 @@ python -m pip install -e ".[test]"
 python -m pytest -v tests
 ```
 
-Automated tests cover agreement with a stored 30-effective-year Fortran reference, stratigraphic mass balance, channel-path history, idealized domains, custom-domain routing and the observed-geometry adapter. A full 710-effective-year Python–Fortran comparison is documented in the [Model Development Guide](docs/MODEL_DEVELOPMENT.md).
+Automated tests cover agreement with a 30-effective-year Fortran reference, stratigraphic mass balance, channel-path history, idealized domains, custom-domain routing and the observed-geometry adapter. A full 710-effective-year Python–Fortran comparison is documented in the [Model Development Guide](docs/MODEL_DEVELOPMENT.md). See [Numerical reproducibility](docs/NUMERICAL_REPRODUCIBILITY.md) for native benchmark generation and cross-platform considerations.
 
 Passing regression tests establishes numerical consistency for the tested configurations, not empirical validation of the individual river deltas. In particular, the experimental custom routing rule restricts eligible steps to those progressing toward the shoreline; sensitivity to this constraint remains a research priority.
 

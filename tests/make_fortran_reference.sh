@@ -44,6 +44,14 @@ close(99)
 i = s.rindex("STOP")
 open('delta5_main.f95', 'w', encoding='latin-1').write(s[:i] + dump + s[i:])
 PY
-gfortran -O2 -w -ffree-line-length-none -o delta_ref *.f95
+# Locate macOS system libraries using the selected SDK.
+if [ "$(uname -s)" = Darwin ] && command -v xcrun >/dev/null 2>&1; then
+    if [ -z "${SDKROOT:-}" ]; then
+        SDKROOT=$(xcrun --sdk macosx --show-sdk-path)
+    fi
+    export SDKROOT
+    export LIBRARY_PATH="$SDKROOT/usr/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+fi
+gfortran -O2 -ffp-contract=off -w -ffree-line-length-none -o delta_ref *.f95
 cd run && ../delta_ref > /dev/null
 echo "reference written to $work/run"
