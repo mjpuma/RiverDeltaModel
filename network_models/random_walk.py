@@ -16,6 +16,7 @@ avulsions from what comes from the topography that steers the new channels.
 
     python network_models/random_walk.py RUN.pkl OUT.pkl [seed] [uniform]
 """
+from collections import defaultdict
 import pickle
 import sys
 from types import SimpleNamespace
@@ -79,6 +80,103 @@ def random_walk_null(p, r, seed=0, uniform_sites=False):
         t=r.t, eta=np.zeros_like(r.eta), land=r.land, shoreline=r.shoreline, source=r.source,
         num_avulsions=r.num_avulsions, avulsions=np.array(av), avulsion_index=np.array(keep_idx),
         path_log=np.array(log, dtype=np.int64), snapshots=None, Havg=None)
+
+
+# Shared graph helpers and observed-domain stochastic routing.
+def succ_from_paths(paths):
+    succ = defaultdict(set)
+    for p in paths:
+        for u, v in zip(p[:-1], p[1:]):
+            succ[u].add(v)
+    return succ
+
+
+def n_branches(succ):
+    return sum(1 for v in succ.values() if len(v) >= 2)
+
+
+def walk(D, start, rng, exclude=(), join=None):
+    """Directed random walk from `start` to the shoreline zone. With `join` (a set of
+    network cells), the walk also ends when it steps onto one of them (a confluence)."""
+    path, cur, used = [], start, set(exclude) | {start}
+    X, Y = D.domain.shape
+    while not D.near_shore[cur]:
+        if join is not None and path and cur in join:
+            break
+        i, j = cur
+        opts = [(i + a, j + b) for a, b in NBR
+                if 0 <= i + a < X and 0 <= j + b < Y and D.domain[i + a, j + b] and (i + a, j + b) not in used]
+        gain = np.array([D.phi[c] - D.phi[cur] for c in opts]) if opts else np.zeros(0)
+        up = gain > 0
+        if up.any():
+            w = gain[up]
+            cand = [c for c, u in zip(opts, up) if u]
+            cur = cand[rng.choice(len(cand), p=w / w.sum())]
+        elif opts:                                 # local maximum of phi: take the best step
+            cur = opts[int(np.argmax(gain))]
+        else:
+            return None
+        used.add(cur)
+        path.append(cur)
+        if len(path) > 20 * (X + Y):
+            return None
+    return path
+
+
+def tree_network(D, rng, target, max_tries=None, sites="uniform", join=False, target_branches=None):
+    """Random distributary network (a snapshot), grown from the apex.
+
+    Default (the "tree" null): a walk from the apex, then walks from network cells chosen
+    with equal probability, each avoiding the existing network and kept only if it reaches
+    the shoreline more than one apex width from other outlets, until the network has
+    `target` outlets.
+    sites="downstream": branch cells are chosen with probability proportional to phi^2,
+        so that bifurcations concentrate downstream.
+    join=True with target_branches: new walks may end where they meet the existing
+        network (confluences, so the network has loops like real ones), and growth stops
+        when the network has as many bifurcation cells as the real network."""
+    first = walk(D, D.apex, rng)
+    if first is None:
+        return []
+    paths = [[D.apex] + first]
+    cells = set(paths[0])
+    outs = [D._along_of(np.array([first[-1]]))[0]]
+    succ = succ_from_paths(paths)
+    tries = 0
+    max_tries = max_tries or 300 * max(target, target_branches or 0)
+
+    def done():
+        if target_branches is not None:
+            return n_branches(succ) >= target_branches
+        return len(outs) >= target
+
+    while not done() and tries < max_tries:
+        tries += 1
+        cand = [c for c in cells if not D.near_shore[c]]
+        if sites == "downstream":
+            w8 = np.array([D.phi[c] for c in cand]) ** 2 + 1e-6
+            s = cand[rng.choice(len(cand), p=w8 / w8.sum())]
+        else:
+            s = cand[rng.integers(len(cand))]
+        parent = next(p for p in paths if s in p)
+        k = parent.index(s)
+        if join:
+            w = walk(D, s, rng, exclude=parent[:k + 1], join=cells - set(parent[:k + 1]))
+        else:
+            w = walk(D, s, rng, exclude=cells)
+        if w is None or len(w) < 2:
+            continue
+        if D.near_shore[w[-1]]:
+            a = D._along_of(np.array([w[-1]]))[0]
+            if not join and min(abs(a - o) for o in outs) <= D.B:
+                continue
+            outs.append(a)
+        new = parent[:k + 1] + w
+        paths.append(new)
+        cells.update(w)
+        for u, v in zip(new[k:-1], new[k + 1:]):
+            succ[u].add(v)
+    return paths
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Random-walk null networks inside real delta outlines.
+"""Observed delta geometry, network measurements and comparison experiments.
 
 For each delta, the outline is the area that Dong et al. (2026) call the nourishment area
 of the delta apex: the mapped channel network (Hariharan et al., 2022, DIDNT dataset),
@@ -39,6 +39,11 @@ from scipy import ndimage
 from skimage.draw import line as draw_line
 
 ROOT = Path(__file__).resolve().parents[1]
+# Support both direct script execution and package imports.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from network_models.random_walk import walk, tree_network, succ_from_paths, n_branches
+from network_models.laplacian_growth import _Laplace, laplace_network
 os.environ.setdefault("DIDNT_DIR", str(ROOT / "data/DIDNT"))
 os.environ.setdefault("DONG_CSV", str(ROOT / "data/dong/master_text.csv"))
 os.environ.setdefault("OUTLETS_DIR", str(ROOT / "data/dong/outlet_metrics"))
@@ -216,14 +221,6 @@ class Delta:
 
 # ------------------------------------------------------------------ Hack points of a network
 
-def succ_from_paths(paths):
-    succ = defaultdict(set)
-    for p in paths:
-        for u, v in zip(p[:-1], p[1:]):
-            succ[u].add(v)
-    return succ
-
-
 def longest_down(D, succ):
     """Longest flow path (m) from every cell to the shoreline along the network, by
     depth-first search; edges that would close a loop are ignored."""
@@ -318,100 +315,12 @@ def _steps(cells):
 
 # ------------------------------------------------------------------ the null networks
 
-def walk(D, start, rng, exclude=(), join=None):
-    """Directed random walk from `start` to the shoreline zone. With `join` (a set of
-    network cells), the walk also ends when it steps onto one of them (a confluence)."""
-    path, cur, used = [], start, set(exclude) | {start}
-    X, Y = D.domain.shape
-    while not D.near_shore[cur]:
-        if join is not None and path and cur in join:
-            break
-        i, j = cur
-        opts = [(i + a, j + b) for a, b in NBR
-                if 0 <= i + a < X and 0 <= j + b < Y and D.domain[i + a, j + b] and (i + a, j + b) not in used]
-        gain = np.array([D.phi[c] - D.phi[cur] for c in opts]) if opts else np.zeros(0)
-        up = gain > 0
-        if up.any():
-            w = gain[up]
-            cand = [c for c, u in zip(opts, up) if u]
-            cur = cand[rng.choice(len(cand), p=w / w.sum())]
-        elif opts:                                 # local maximum of phi: take the best step
-            cur = opts[int(np.argmax(gain))]
-        else:
-            return None
-        used.add(cur)
-        path.append(cur)
-        if len(path) > 20 * (X + Y):
-            return None
-    return path
-
-
 def n_outlets(D, cells):
     t = [c for c in cells if D.near_shore[c]]
     if not t:
         return 0
     a = np.sort(D._along_of(np.array(t)))
     return int(1 + np.sum(np.diff(a) > 2 * D.rB * D.dx))
-
-
-def n_branches(succ):
-    return sum(1 for v in succ.values() if len(v) >= 2)
-
-
-def tree_network(D, rng, target, max_tries=None, sites="uniform", join=False, target_branches=None):
-    """Random distributary network (a snapshot), grown from the apex.
-
-    Default (the "tree" null): a walk from the apex, then walks from network cells chosen
-    with equal probability, each avoiding the existing network and kept only if it reaches
-    the shoreline more than one apex width from other outlets, until the network has
-    `target` outlets.
-    sites="downstream": branch cells are chosen with probability proportional to phi^2,
-        so that bifurcations concentrate downstream.
-    join=True with target_branches: new walks may end where they meet the existing
-        network (confluences, so the network has loops like real ones), and growth stops
-        when the network has as many bifurcation cells as the real network."""
-    first = walk(D, D.apex, rng)
-    if first is None:
-        return []
-    paths = [[D.apex] + first]
-    cells = set(paths[0])
-    outs = [D._along_of(np.array([first[-1]]))[0]]
-    succ = succ_from_paths(paths)
-    tries = 0
-    max_tries = max_tries or 300 * max(target, target_branches or 0)
-
-    def done():
-        if target_branches is not None:
-            return n_branches(succ) >= target_branches
-        return len(outs) >= target
-
-    while not done() and tries < max_tries:
-        tries += 1
-        cand = [c for c in cells if not D.near_shore[c]]
-        if sites == "downstream":
-            w8 = np.array([D.phi[c] for c in cand]) ** 2 + 1e-6
-            s = cand[rng.choice(len(cand), p=w8 / w8.sum())]
-        else:
-            s = cand[rng.integers(len(cand))]
-        parent = next(p for p in paths if s in p)
-        k = parent.index(s)
-        if join:
-            w = walk(D, s, rng, exclude=parent[:k + 1], join=cells - set(parent[:k + 1]))
-        else:
-            w = walk(D, s, rng, exclude=cells)
-        if w is None or len(w) < 2:
-            continue
-        if D.near_shore[w[-1]]:
-            a = D._along_of(np.array([w[-1]]))[0]
-            if not join and min(abs(a - o) for o in outs) <= D.B:
-                continue
-            outs.append(a)
-        new = parent[:k + 1] + w
-        paths.append(new)
-        cells.update(w)
-        for u, v in zip(new[k:-1], new[k + 1:]):
-            succ[u].add(v)
-    return paths
 
 
 class field:
@@ -433,123 +342,6 @@ class field:
 
     def __exit__(self, *a):
         self.D.phi = self.saved
-
-
-class _Laplace:
-    """Solver for Laplace's equation on the outline (4-neighbour stencil, no flux across
-    the lateral margins) with values fixed on a changing set of cells."""
-    def __init__(self, D):
-        self.D = D
-        self.cells = np.argwhere(D.domain)
-        n = len(self.cells)
-        idx = -np.ones(D.chan.shape, int)
-        idx[self.cells[:, 0], self.cells[:, 1]] = np.arange(n)
-        self.idx = idx
-        a, b = [], []
-        for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            ni, nj = self.cells[:, 0] + di, self.cells[:, 1] + dj
-            ok = (ni >= 0) & (ni < D.nx) & (nj >= 0) & (nj < D.ny)
-            ok[ok] &= D.domain[ni[ok], nj[ok]]
-            a.append(np.nonzero(ok)[0])
-            b.append(idx[ni[ok], nj[ok]])
-        self.a, self.b = np.concatenate(a), np.concatenate(b)
-        self.deg = np.bincount(self.a, minlength=n).astype(float)
-        # cells in pockets of the outline that do not connect to the shoreline (4-neighbour)
-        lab, _ = ndimage.label(D.domain)
-        keep = np.unique(lab[D.near_shore])
-        self.pocket = ~np.isin(lab[self.cells[:, 0], self.cells[:, 1]], keep[keep > 0])
-        self.x = None
-
-    def solve(self, fixed, val):
-        """fixed, val: arrays over the outline's cells. Returns the solution there."""
-        from scipy.sparse import csr_matrix
-        from scipy.sparse.linalg import spsolve
-        fixed = fixed | self.pocket
-        val = np.where(self.pocket & ~fixed, 0.0, val)
-        free = np.nonzero(~fixed)[0]
-        pos = -np.ones(len(fixed), int)
-        pos[free] = np.arange(free.size)
-        m = ~fixed[self.a]                                   # rows of free cells
-        a, b = self.a[m], self.b[m]
-        fb = fixed[b]
-        rhs = np.bincount(pos[a[fb]], weights=val[b[fb]], minlength=free.size)
-        r = np.r_[pos[a[~fb]], np.arange(free.size)]
-        c = np.r_[pos[b[~fb]], np.arange(free.size)]
-        d = np.r_[-np.ones((~fb).sum()), self.deg[free]]
-        M = csr_matrix((d, (r, c)), shape=(free.size, free.size))
-        u = val.astype(float).copy()
-        u[free] = spsolve(M.tocsc(), rhs)
-        return u
-
-
-def laplace_network(D, rng, target, eta=2.0, gamma=1.0, max_tries=None):
-    """Distributary tree grown in a Laplace field that feels the network.
-
-    As in the moving-boundary model of Ke et al. (2019), flow over the unchannelized delta
-    surface is described by Laplace's equation: here u = 0 on the network, u = 1 in the
-    shoreline zone and no flux across the lateral margins, so u is screened by the
-    existing channels. Each new channel starts at a network cell chosen with probability
-    proportional to the flux of the field out of the network there (the sum of u over its
-    4 neighbours outside the network) to the power eta, excluding cells within two channel
-    widths of the shoreline zone, where the flux reflects the boundary condition; Ke et al. relate the advance of
-    the channel boundary to this flux with exponents of 1.5-2.5. The new channel then
-    follows the field: a walk whose steps are weighted by the gain in u to the power gamma,
-    avoiding the existing network. As for the random trees, it is kept only if it reaches
-    the shoreline more than one apex width from the other outlets, and the field is
-    recomputed after every channel, until the tree has `target` outlets. Returns paths."""
-    lap = _Laplace(D)
-    ci, cj = lap.cells[:, 0], lap.cells[:, 1]
-    first = walk(D, D.apex, rng)
-    if first is None:
-        return []
-    paths = [[D.apex] + first]
-    cells = set(paths[0])
-    outs = [D._along_of(np.array([first[-1]]))[0]]
-    net = np.zeros(D.domain.shape, bool)
-    for c in cells:
-        net[c] = True
-    # new channels do not start within two channel widths of the shoreline zone, where
-    # the flux reflects the boundary condition rather than the network
-    band = ndimage.binary_dilation(D.near_shore, iterations=2 * D.rB + 2)
-    tries, max_tries = 0, max_tries or 50 * target
-    saved = D.phi
-    try:
-        while len(outs) < target and tries < max_tries:
-            tries += 1
-            fixed = (net | D.near_shore)[ci, cj]
-            u = lap.solve(fixed, np.where(net[ci, cj], 0.0, 1.0))
-            U = np.full(D.domain.shape, np.nan)
-            U[ci, cj] = u
-            # flux out of every network cell away from the shoreline zone
-            V = np.where(D.domain & ~net, np.nan_to_num(U), 0.0)
-            F = np.zeros_like(V)
-            F[1:] += V[:-1]; F[:-1] += V[1:]; F[:, 1:] += V[:, :-1]; F[:, :-1] += V[:, 1:]
-            cand = [c for c in cells if not band[c]]
-            if not cand:
-                break
-            flux = np.array([F[c] for c in cand])
-            if flux.sum() <= 0:
-                break
-            w8 = flux ** eta
-            s = cand[rng.choice(len(cand), p=w8 / w8.sum())]
-            D.phi = U ** gamma if gamma != 1.0 else U
-            w = walk(D, s, rng, exclude=cells)
-            D.phi = saved
-            if w is None or len(w) < 2 or not D.near_shore[w[-1]]:
-                continue
-            a = D._along_of(np.array([w[-1]]))[0]
-            if min(abs(a - o) for o in outs) <= D.B:
-                continue
-            outs.append(a)
-            parent = next(p for p in paths if s in p)
-            k = parent.index(s)
-            paths.append(parent[:k + 1] + w)
-            cells.update(w)
-            for c in w:
-                net[c] = True
-    finally:
-        D.phi = saved
-    return paths
 
 
 def avulsion_sequence(D, rng, n_paths):
