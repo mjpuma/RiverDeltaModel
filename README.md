@@ -157,6 +157,8 @@ python network_models/observed_deltas.py --extra experiments/runs/extra_nulls.js
 
 The directed random-walk models are implemented in [random_walk.py](network_models/random_walk.py), including both observed-domain growth and the idealized avulsion-sequence null. The field-guided model is implemented in [laplacian_growth.py](network_models/laplacian_growth.py). [observed_deltas.py](network_models/observed_deltas.py) coordinates the observed-domain experiments and measurements. These workflows do not yet share a single unified simulation API.
 
+For completed physical runs, see the [observed-run diagnostics guide](docs/OBSERVED_RUN_DIAGNOSTICS.md) for occupancy reconstruction, plots and metrics, including the 1,000-effective-year Wax Lake pilot.
+
 ## Validation
 
 ```sh
