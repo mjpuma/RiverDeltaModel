@@ -12,13 +12,14 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .physics import run_physics
+from .geometry import GridDomain
 
 
 @dataclass
 class Params:
     """Model parameters. Defaults are those of the May 2007 code. Lengths in m, time in
     effective years unless noted."""
-    domain: str = "rectangle"      # "rectangle" (the 2007 model) or "semicircle"
+    domain: str = "rectangle"      # "rectangle", "semicircle", or "custom"
     xmax: int = 71                 # rectangle: cells across the delta
     ymax: int = 50                 # cells from source to shoreline (rectangle: the grid has
                                    # ymax + 1 rows; semicircle: the radius L in cells)
@@ -83,7 +84,7 @@ def _consts(p: Params):
     return c
 
 
-def geometry(p: Params):
+def geometry(p: Params, grid=None):
     """Grid of the run: (xmax, ymax, imidx, active, terminal), with active and terminal
     padded (index 0 and the last indices unused, as in the kernel).
 
@@ -92,6 +93,14 @@ def geometry(p: Params):
     semicircle: land within radius L = ymax cells of the source, which sits on the
                 straight (landward) edge; the channel ends on the shoreline ring of cells
                 at distance L to L + 1.5 cells, which it reaches by any route."""
+    if p.domain == "custom":
+        if not isinstance(grid, GridDomain):
+            raise ValueError("custom domain requires a GridDomain")
+        xmax, ny = grid.active.shape
+        active, terminal, _ = grid.padded()
+        return xmax, ny - 1, grid.source[0] + 1, active, terminal
+    if grid is not None:
+        raise ValueError("GridDomain requires Params(domain=\"custom\")")
     if p.domain == "rectangle":
         xmax, ymax, imidx = p.xmax, p.ymax, p.imidx
         active = np.zeros((xmax + 2, ymax + 3), dtype=np.int32)
@@ -111,7 +120,7 @@ def geometry(p: Params):
     return xmax, ymax, imidx, active, terminal
 
 
-def initial_bed(p: Params = None, seed=None, rng=None, roughness=1.0):
+def initial_bed(p: Params = None, seed=None, rng=None, roughness=1.0, grid=None):
     """Initial bed: a plane at the equilibrium slope with random roughness of +-0.5 cell
     drop, as in the Fortran (i_etaflag = 0); in the semicircle the plane slopes radially
     from the source. Returns an (xmax, ymax + 1) array of the run's grid.
@@ -124,7 +133,13 @@ def initial_bed(p: Params = None, seed=None, rng=None, roughness=1.0):
     rng = rng or np.random.default_rng(seed)
     S = c["S_equil"]
     a = c["a"]
-    xmax, ymax, imidx, _, _ = geometry(p)
+    xmax, ymax, imidx, _, _ = geometry(p, grid)
+    if grid is not None:
+        eta = np.zeros(grid.active.shape)
+        land = grid.active & ~grid.shoreline
+        eta[grid.active] = c["base_init"] + S * a * grid.distance[grid.active]
+        eta[land] += roughness * S * a * (rng.random(np.count_nonzero(land)) - 0.5)
+        return eta
     Lb = a * p.ymax
     eta = np.empty((xmax, ymax + 1))
     for i in range(xmax):
@@ -177,10 +192,11 @@ class Result:
 
 
 def run(p: Params = None, eta0=None, seed=None, save_snapshots=False, nvis=100,
-        stratigraphy=True):
+        stratigraphy=True, grid=None):
     """Run the model.
 
     p        : Params (defaults: the May 2007 settings)
+    grid     : GridDomain, required when p.domain == 'custom' (experimental)
     eta0     : initial bed, (xmax, ymax + 1); default initial_bed(p, seed)
     save_snapshots : keep the grid every dtprint (eta, levee, sediment flux, depth, channel)
     nvis     : number of individual visit durations stored per cell (the Fortran keeps 100)
@@ -188,13 +204,22 @@ def run(p: Params = None, eta0=None, seed=None, save_snapshots=False, nvis=100,
                the bed), which saves memory on large domains
     """
     p = p or Params()
+    xmax, ymax, imidx, active, terminal = geometry(p, grid)
+    custom = grid is not None
+    source_j = grid.source[1] + 1 if custom else 1
+    rank = grid.padded()[2] if custom else np.zeros((1, 1))
+    if custom and (not np.isfinite(p.a) or p.a <= 0):
+        raise ValueError("cell size must be finite and positive")
     c = _consts(p)
     if eta0 is None:
-        eta0 = initial_bed(p, seed)
+        eta0 = initial_bed(p, seed, grid=grid, roughness=0.25 if custom else 1.0)
     eta0 = np.ascontiguousarray(eta0, dtype=float)
-    xmax, ymax, imidx, active, terminal = geometry(p)
     if eta0.shape != (xmax, ymax + 1):
         raise ValueError(f"eta0 must be {(xmax, ymax + 1)} for this domain")
+    if custom:
+        if not np.isfinite(eta0[grid.active]).all():
+            raise ValueError("active elevations must be finite")
+        eta0 = np.where(grid.active, eta0, 0.0)
     out = run_physics(
         eta0, active, terminal, xmax, ymax, imidx, c["a"], c["qw0"], c["qs0"], c["B"],
         c["tmax"], c["teq"], c["dtmax"], c["dtmin"], c["dtredu"], c["dtprint"], c["dtmax"],
@@ -202,7 +227,8 @@ def run(p: Params = None, eta0=None, seed=None, save_snapshots=False, nvis=100,
         c["beta"], c["g"], c["D"], c["R"], c["lam"], c["taustar_c"], c["n"], c["alpha_r"],
         c["ks"], c["alpha_so"], c["alpha_sa"], c["S_incise"], c["H_down"], c["sea_rise"],
         c["subside"], c["fine_dep"], c["a_u"], c["small"], bool(save_snapshots),
-        256, int(nvis), bool(stratigraphy))
+        (4 if custom else 256), int(nvis), bool(stratigraphy),
+        custom, source_j, rank)
     (status, t, num_avul, num_act, eta, levee, latbond, top_lay, avul, strat, styp, stim, Havg,
      visit, vnum, visit2, vnum2, Tv, Tv2, vover, dch, dov, nchl, qout, snap, snap_t, nsnap, avul_ind, hist) = out
     if status != 0:
@@ -220,8 +246,12 @@ def run(p: Params = None, eta0=None, seed=None, save_snapshots=False, nvis=100,
         top_layer=g2(top_lay) - 1, qs_series=qout[1:].copy(),
         avulsion_index=avul_ind, path_log=hist,
         land=(active[1:X + 1, 1:Y + 1] == 1) & (terminal[1:X + 1, 1:Y + 1] == 0),
-        shoreline=terminal[1:X + 1, 1:Y + 1] == 1, source=(imidx - 1, 0),
+        shoreline=terminal[1:X + 1, 1:Y + 1] == 1, source=(imidx - 1, source_j - 1),
     )
+    if custom:
+        # Fixed downstream row flux probes have no geographical meaning here.
+        res.qs_series = np.empty((0, 8))
+        res.top_layer[~grid.active] = -1
     if save_snapshots:
         names = ["eta", "levee", "qs", "H", "channel"]
         res.snapshots = {nm: snap[:, q, 1:X + 1, 1:Y + 1].copy() for q, nm in enumerate(names)}

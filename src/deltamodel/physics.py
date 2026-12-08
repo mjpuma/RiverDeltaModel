@@ -4,8 +4,8 @@ subroutines (slope5, backwater, incise_H, sedplain, strat3D, incise, tim_visit),
 the corrections of 2026 (marked `_fix N`, as listed in the README).
 
 Arrays use the Fortran 1-based indices (index 0 unused) so the code can be read side by
-side with fortran/. The order of floating-point operations follows the Fortran, so the
-kernel reproduces the corrected Fortran exactly.
+side with fortran/. For legacy domains, the order of floating-point operations follows the corrected
+Fortran. The custom-domain routing branch is experimental.
 """
 import numpy as np
 from numba import njit
@@ -14,14 +14,14 @@ NEG = -999.0
 
 
 @njit(cache=True)
-def _slope5(i, j, latbond, active, eta, L, S, ci, cj):
-    """Slopes to the five downstream/lateral neighbours (SLOPE5). Channel cells and cells
-    outside the domain get -999. Same arithmetic as the Fortran SLOPE5; the domain edge
-    is given by the `active` mask (for the rectangle, the padding around the grid)."""
-    for q in range(1, 6):
+def _slope5(i, j, latbond, active, eta, L, S, ci, cj, custom, rank):
+    """Eligible local bed slopes: five legacy directions or eight custom directions.
+    Custom routing requires strictly decreasing distance to the shoreline. Channel
+    cells and cells outside the domain are ineligible."""
+    for q in range(1, len(ci)):
         ni = i + ci[q]
         nj = j + cj[q]
-        if active[ni, nj] == 1 and latbond[ni, nj] != 1:
+        if active[ni, nj] == 1 and latbond[ni, nj] != 1 and (not custom or rank[ni, nj] < rank[i, j]):
             S[q] = (eta[i, j] - eta[ni, nj]) / L[q]
         else:
             S[q] = NEG
@@ -44,9 +44,9 @@ def _boxed_in(i, j, active, eta, ci, cj):
 
 @njit(cache=True)
 def _maxloc(S):
-    """Fortran MAXLOC over S(1:5): first index of the maximum."""
+    """First index of the maximum, as in Fortran MAXLOC."""
     m = 1
-    for q in range(2, 6):
+    for q in range(2, len(S)):
         if S[q] > S[m]:
             m = q
     return m
@@ -103,11 +103,13 @@ def _grow_layers(strat, sed_typ, sed_tim, nz):
 
 
 @njit(cache=True)
-def _strat3d(xmax, ymax, delta_strat, sed_typ, sed_tim, top_lay, strat):
+def _strat3d(xmax, ymax, delta_strat, sed_typ, sed_tim, top_lay, strat, active, custom):
     """Write the deposition (or erosion) accumulated since the last avulsion into the
     stratigraphic record (STRAT3D)."""
     for ii in range(1, xmax + 1):
         for jj in range(1, ymax + 2):
+            if custom and active[ii, jj] == 0:
+                continue
             layernow = top_lay[ii, jj]
             if delta_strat[ii, jj] > 0.0:
                 strat[ii, jj, layernow] = delta_strat[ii, jj]
@@ -174,7 +176,8 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
                tmax, teq, dtmax, dtmin, dtredu, dtprint, tprint0, tprint2_0, dtprint2,
                tprint3_0, dtprint3, I_tavg, sec_yr, beta, g, D, R, lam, taustar_c, n,
                alpha_r, ks, alpha_so, alpha_sa, S_incise, H_down, sea_rise, subside,
-               fine_dep, a_u, small, save_snapshots, nlay0, nvis, strat_on=True):
+               fine_dep, a_u, small, save_snapshots, nlay0, nvis, strat_on,
+               custom, source_j, rank):
     nx = xmax + 2
     ny = ymax + 3
     sqrt2 = np.sqrt(2.0)
@@ -186,7 +189,13 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
     L[5] = a
     ci = np.array([0, -1, -1, 0, 1, 1])
     cj = np.array([0, 0, 1, 1, 1, 0])
-    S = np.zeros(6)
+    if custom:
+        # Preserve the first five legacy directions and add the three upstream
+        # raster directions. Downstream is defined by distance to the shoreline.
+        ci = np.array([0, -1, -1, 0, 1, 1, -1, 0, 1])
+        cj = np.array([0, 0, 1, 1, 1, 0, -1, -1, -1])
+        L = np.array([0., a, sqrt2*a, a, sqrt2*a, a, sqrt2*a, a, sqrt2*a])
+    S = np.zeros(len(ci))
 
     eta = np.zeros((nx, ny))
     levee = np.zeros((nx, ny))
@@ -219,7 +228,7 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
     sed_typ = np.full((nx, ny, nlay), -1, dtype=np.int32)
     sed_tim = np.full((nx, ny, nlay), -1.0)
 
-    ncell = xmax * ymax + 2
+    ncell = xmax * (ymax + 1) + 2 if custom else xmax * ymax + 2
     S_act = np.zeros(ncell + 2)
     dL_act = np.zeros(ncell + 2)
     chan = np.zeros(ncell + 2)
@@ -240,7 +249,7 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
     # channel history: for each avulsion, the index along the old path where it happened
     # and the cells of the new path below it (initial path is event -1)
     avul_ind = np.zeros(nav_cap, dtype=np.int64)
-    hist_cap = 65536
+    hist_cap = max(65536, ncell + 2) if custom else 65536
     hist = np.zeros((hist_cap, 3), dtype=np.int64)
     nhist = 0
     nprint_cap = int(tmax / dtprint) + 5
@@ -259,6 +268,8 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
     # ---- initial bed ----
     for i in range(1, xmax + 1):
         for j in range(1, ymax + 2):
+            if custom and active[i, j] == 0:
+                continue
             eta[i, j] = eta0[i - 1, j - 1]
             levee[i, j] = eta[i, j]
             old_levee[i, j] = levee[i, j]
@@ -275,21 +286,23 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
     B_width = B_width0
 
     # ---- initial channel: path of steepest descent ----
-    latbond[imidx, 1] = 1
-    sed_typ[imidx, 1, 2] = 2
-    eta_act[1] = eta[imidx, 1]
-    levee_act[1] = levee[imidx, 1]
+    latbond[imidx, source_j] = 1
+    sed_typ[imidx, source_j, 2] = 2
+    eta_act[1] = eta[imidx, source_j]
+    levee_act[1] = levee[imidx, source_j]
     i = imidx
-    j = 1
+    j = source_j
     i_vec[1] = i
     j_vec[1] = j
     num_act = 1
     while True:
         if terminal[i, j] == 1:
             break
-        _slope5(i, j, latbond, active, eta, L, S, ci, cj)
+        _slope5(i, j, latbond, active, eta, L, S, ci, cj, custom, rank)
         it0 = _maxloc(S)
         if S[it0] == NEG:
+            if custom:
+                raise RuntimeError("custom initial channel has no downstream neighbour")
             it0 = _boxed_in(i, j, active, eta, ci, cj)   # _fix 7: boxed in
         i_old = i
         j_old = j
@@ -354,7 +367,7 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
             qs_zero = qs_zero0
             B_width = B_width0
             istorm = istorm + 1
-        qsij[imidx, 1] = qs_zero
+        qsij[imidx, source_j] = qs_zero
 
         # ---- channel visits (TIM_VISIT) ----
         if t > teq:
@@ -501,7 +514,7 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
             j = j_vec[k]
             i_act = i_vec[k + 1]
             j_act = j_vec[k + 1]
-            _slope5(i, j, latbond, active, eta, L, S, ci, cj)
+            _slope5(i, j, latbond, active, eta, L, S, ci, cj, custom, rank)
             it0 = _maxloc(S)
             L_act = _next_len(i, j, i_act, j_act, L)       # _fix 3
             avul_cond = beta * Hij[i, j]
@@ -529,7 +542,7 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
                 num_avul = num_avul + 1
 
                 if strat_on:
-                    _strat3d(xmax, ymax, delta_strat, sed_typ, sed_tim, top_lay, strat)
+                    _strat3d(xmax, ymax, delta_strat, sed_typ, sed_tim, top_lay, strat, active, custom)
 
                 for jj in range(ind_avul, num_act):
                     i_now = i_vec[jj + 1]
@@ -552,9 +565,11 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
                     j = j_vec[k]
                     if terminal[i, j] == 1:
                         break
-                    _slope5(i, j, latbond, active, eta, L, S, ci, cj)
+                    _slope5(i, j, latbond, active, eta, L, S, ci, cj, custom, rank)
                     it0 = _maxloc(S)
                     if S[it0] == NEG:
+                        if custom:
+                            raise RuntimeError("custom avulsion path has no downstream neighbour")
                         it0 = _boxed_in(i, j, active, eta, ci, cj)   # _fix 7
                     i = i + ci[it0]
                     j = j + cj[it0]
@@ -627,6 +642,8 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
                         nlay = 2 * nlay
                     for ii in range(1, xmax + 1):
                         for jj in range(1, ymax + 2):
+                            if custom and active[ii, jj] == 0:
+                                continue
                             top_lay[ii, jj] = top_lay[ii, jj] + 1
                             ln = top_lay[ii, jj]
                             if latbond[ii, jj] == 1:
@@ -663,7 +680,7 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
                             Havg[ii, jj] = Havg[ii, jj] + Hij[ii, jj]
                             Navg[ii, jj] = Navg[ii, jj] + 1.0
                 tprint2 = tprint2 + dtprint2
-            if t - dt > tprint3:
+            if not custom and t - dt > tprint3:
                 if i_out >= nq_cap:
                     q2 = np.zeros((2 * nq_cap, 8))
                     q2[:nq_cap] = qout
@@ -671,7 +688,7 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
                     nq_cap = 2 * nq_cap
                 for ii in range(1, xmax + 1):
                     for c in range(8):
-                        if latbond[ii, qcols[c]] == 1:
+                        if qcols[c] <= ymax + 1 and latbond[ii, qcols[c]] == 1:
                             qout[i_out, c] = qsij[ii, qcols[c]] * B_width
                 tprint3 = tprint3 + dtprint3
                 i_out = i_out + 1
@@ -695,7 +712,7 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
 
     # ---- end of run ----
     if strat_on:
-        _strat3d(xmax, ymax, delta_strat, sed_typ, sed_tim, top_lay, strat)   # _fix 4
+        _strat3d(xmax, ymax, delta_strat, sed_typ, sed_tim, top_lay, strat, active, custom)   # _fix 4
     depth_chan = np.zeros((nx, ny))
     depth_over = np.zeros((nx, ny))
     num_ch_lay = np.zeros((nx, ny), dtype=np.int32)
