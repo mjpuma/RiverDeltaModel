@@ -53,6 +53,7 @@ class Delta:
         links = json.load(open(os.path.join(didnt, "NetworkNodesAndLinks", f"{name}_links.json")))
         nodes = json.load(open(os.path.join(didnt, "NetworkNodesAndLinks", f"{name}_nodes.json")))
         epsg = links["crs"]["properties"]["name"].split(":")[-1]
+        self.crs = f"EPSG:{epsg}"
         raw = os.path.join(didnt, "RawData", name)
         src = CRS.from_wkt(open(os.path.join(raw, "shoreline.prj")).read())
         tr = Transformer.from_crs(src, f"EPSG:{epsg}", always_xy=True)
