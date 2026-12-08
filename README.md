@@ -154,7 +154,7 @@ python network_models/observed_deltas.py
 python network_models/observed_deltas.py --extra experiments/runs/extra_nulls.json Wax
 ```
 
-The observed-domain comparison routines currently reside together in [observed_deltas.py](network_models/observed_deltas.py). A separate radial random-walk model, which preserves the avulsion sequence of an idealized physical run, is available in [random_walk.py](network_models/random_walk.py). These workflows do not yet share a single unified simulation API.
+The directed random-walk models are implemented in [random_walk.py](network_models/random_walk.py), including both observed-domain growth and the idealized avulsion-sequence null. The field-guided model is implemented in [laplacian_growth.py](network_models/laplacian_growth.py). [observed_deltas.py](network_models/observed_deltas.py) coordinates the observed-domain experiments and measurements. These workflows do not yet share a single unified simulation API.
 
 ## Validation
 
