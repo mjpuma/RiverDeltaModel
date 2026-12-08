@@ -1,126 +1,216 @@
 <p align="center">
-  <img src="assets/RiverDeltaModel_logo.webp" width="128" alt="RiverDeltaModel emblem showing a branching river delta from mountains to the sea">
+  <img src="assets/RiverDeltaModel_logo.webp" width="128" alt="RiverDeltaModel emblem">
 </p>
 
 # RiverDeltaModel
-**River-delta evolution, channel dynamics, and three-dimensional stratigraphy**
 
-RiverDeltaModel is a computational model for exploring how river-delta channels evolve and organize into distributary networks, and how their dynamics shape the delta plain and its stratigraphic record. It represents backwater hydraulics, sediment transport, aggradation, avulsions, and three-dimensional deposition.
+**Three complementary models of river-delta evolution and channel-network formation.**
 
-## Current research: what do delta-network patterns reveal about growth?
+[![Physical model regression tests](https://github.com/mjpuma/RiverDeltaModel/actions/workflows/physics-tests.yml/badge.svg?branch=main)](https://github.com/mjpuma/RiverDeltaModel/actions/workflows/physics-tests.yml)
+[![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-blue)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Ongoing work tests which statistical properties of river-delta networks reflect formative processes, and which can arise from network geometry alone.** A particular focus is Hack-like scaling—the relationship between downstream channel length and the area nourished by distributary branches—and whether it can distinguish physically guided channel growth from random network formation.
+RiverDeltaModel is an open research framework for investigating how physical processes, stochastic channel routing and geographical constraints shape river-delta networks and their stratigraphic record. It combines a process-based model of channel evolution with two simpler network-growth models and compares their behavior with mapped river-dominated deltas.
 
-Preliminary analyses, supported by the code in [`manuscripts/network_signatures/`](manuscripts/network_signatures/), suggest three findings:
+**Scientific question:** Which properties of observed river-delta networks require an explanation based on physical processes, and which can emerge from geometry or simpler growth mechanisms?
 
-- **Similar scaling can emerge from different growth mechanisms.** Networks traced by the model's avulsing channel show a Hack-like exponent near 0.58, while directed random-walk networks produce comparable exponents.
-- **Comparisons with real deltas reinforce that ambiguity.** In nine mapped river-dominated deltas, both density-matched random networks and networks grown in a Laplace field can reproduce observed Hack-like exponents.
-- **Channel spacing may better distinguish growth processes.** Observed channels spread across delta plains much more evenly than random networks and resemble networks in which existing channels screen the growth field. The draft's median normalized spacing values are 2.1 for mapped networks, 1.9 for Laplacian trees, and 5.3 for random networks with loops.
+![Simulated bed elevation and avulsion distribution](assets/delta_710yr.png)
 
-These are **preliminary findings from a manuscript in development**, not yet published conclusions. The broader aim is to identify network metrics that carry interpretable information about delta formation, using process-based simulations, carefully matched null models, and observed channel networks. The work also examines how network density, delta boundaries, and breaks in scaling affect interpretation.
+*Process-based simulation in the original idealized domain: final bed elevation and active channel (left), and avulsion distribution after spin-up (right). The simulation spans 710 effective flood years; it is not a reconstruction of an observed delta.*
 
-The simulations are in [`experiments/`](experiments/), statistical methods in [`analysis/`](analysis/), comparison models in [`network_models/`](network_models/), and figure scripts in [`manuscripts/`](manuscripts/). Earlier model development also investigated channel residence time and its connection to stratigraphic architecture; this remains part of the model's scientific foundation.
+[Quick start](#quick-start) · [Three models](#three-modeling-approaches) · [Observed deltas](#observed-river-deltas) · [Validation](#validation) · [Documentation](#repository-organization-and-documentation) · [Citation](#citation)
 
-## Model capabilities
+## Three modeling approaches
 
-Water and sediment enter the delta plain at a source. Flow follows an evolving channel, sediment transport changes bed elevation, and aggradation and avulsions create new routes. The model also records sediment deposition and erosion through time.
+| Model | Formulation | Purpose |
+|---|---|---|
+| **Process-based model** | Backwater hydraulics, bedload transport, bed evolution, floodplain deposition, subsidence and physically triggered avulsions | Investigate channel dynamics, stratigraphy and the networks traced by successive channel paths |
+| **Directed random-walk model** | Stochastic routing subject to geographical constraints; variants match observed network density or preserve the physical model's avulsion sequence | Test which network properties can arise without evolving topography or explicit sediment transport |
+| **Laplacian growth model** | Sequential channel growth in a potential field that is recomputed as the network develops; existing channels screen the field | Test whether field-guided growth and competition explain spatial organization |
 
-- **Channel hydraulics:** gradually varied flow with backwater effects.
-- **Sediment transport and morphology:** bedload transport, bed-elevation change, levee and floodplain deposition, and subsidence.
-- **Avulsions:** channel superelevation, alternative downstream routes, and channel incision.
-- **Delta geometry:** rectangular and semicircular domains for studying boundary effects.
-- **Stratigraphy and channel history:** three-dimensional sediment layers, deposition times, channel residence times, and revisits.
-- **Reproducible implementations:** a Python package and a corresponding Fortran implementation for numerical cross-checks.
+The process-based model ([Python source](src/deltamodel/), [original and corrected Fortran](fortran/)) is the foundation of the project. The random-walk and Laplacian formulations are comparison models, not alternative implementations of the same hydraulic equations.
 
-![Bed elevation and avulsion frequency after a 710-year run](assets/delta_710yr.png)
+The time-integrated physical channel footprint represents **successive active channel paths**, rather than a simultaneous hydraulic solution for multiple distributaries. The comparison networks represent accumulated network geometry.
 
-*A 710-effective-year simulation (\`examples/plot_delta.py\`). Left: final bed elevation and active channel. Right: spatial distribution of avulsions following the 110-year spin-up.*
+### Current research
 
-## Getting started
+Preliminary results from a manuscript in development suggest that:
 
-Install the Python package from the repository root:
+- Hack-like scaling can emerge from different mechanisms: the process-based model in idealized domains produces an exponent near 0.58, comparable to directed random-walk networks.
+- In nine mapped river-dominated deltas, density-matched random networks and Laplacian growth networks can reproduce observed Hack-like exponents.
+- Normalized channel spacing may distinguish the approaches more effectively: draft median values are 2.1 for observed networks, 1.9 for Laplacian trees and 5.3 for random networks with loops.
 
-\`\`\`sh
-pip install -e .
-\`\`\`
+These are preliminary, unpublished findings. The next scientific comparison extends the physical model to the same geographical domains used by the simpler models. No calibrated nine-delta physical-model results are claimed here.
 
-The package requires NumPy and Numba. Optional dependencies are available with \`[test]\` and \`[examples]\`.
+## Quick start
 
-### Run a simulation
+Python 3.9 or newer is required. The physical model uses NumPy and Numba; geospatial datasets are not required for idealized simulations.
 
-\`\`\`python
+```sh
+git clone https://github.com/mjpuma/RiverDeltaModel.git
+cd RiverDeltaModel
+python -m pip install -e ".[examples]"
+```
+
+### Run the physical model
+
+```python
 from deltamodel import Params, run
 
-p = Params(tmax=100.0, teq=20.0)
-res = run(p, seed=1)
+p = Params(tmax=1.0, teq=0.0)
+result = run(p, seed=1)
 
-print(res.num_avulsions)
-res.eta, res.levee, res.channel
-res.avulsions
-res.visit_mean, res.return_mean
-res.strat_thickness, res.strat_type, res.strat_time
-\`\`\`
+print("Avulsions:", result.num_avulsions)
+print("Bed shape:", result.eta.shape)
+```
 
-The outputs include bed and levee elevations, the final channel, avulsion time and location, channel occupancy statistics, and three-dimensional stratigraphy.
+For a longer simulation and visualization:
 
-### Choose the delta geometry
+```sh
+python examples/plot_delta.py --years 100
+```
 
-The default \`Params(domain="rectangle")\` represents a plain with no-flow side walls and a straight shoreline. \`Params(domain="semicircle", ymax=R)\` instead represents a semicircular plain of radius \`R\` grid cells, with an open curved shoreline.
+The first run may spend time compiling numerical functions with Numba. Long simulations, fine grids and stratigraphic output can require substantial time and memory.
 
-\`\`\`python
+### Geometry and outputs
+
+Choose a rectangular or semicircular domain, or provide a custom raster:
+
+```python
 import numpy as np
-from deltamodel import Params, run, initial_bed
+from deltamodel import GridDomain, Params, run
 
-R = 50
-p = Params(domain="semicircle", ymax=R,
-           Qs=0.0025 / (50 * 71) * np.pi * R**2 / 2)
-res = run(p, eta0=initial_bed(p, seed=1), seed=1)
-res.land, res.shoreline
-\`\`\`
+active = np.ones((20, 20), dtype=bool)
+active[:5, :5] = False
+shoreline = np.zeros_like(active)
+shoreline[:, -1] = True
 
-Here, the supply \`Qs\` is scaled by domain area to facilitate comparisons. The \`initial_bed\` helper initializes a radially sloping surface. For larger simulations, \`run(..., stratigraphy=False)\` skips the stratigraphic record without changing bed evolution.
+grid = GridDomain(active, shoreline, (10, 0))
+p = Params(domain="custom", a=100.0, tmax=0.2, teq=0.0)
+result = run(p, grid=grid, seed=3, stratigraphy=False)
+```
 
-### Tests
+Use `Params(domain="rectangle")` for the original geometry or `Params(domain="semicircle", ymax=50)` for a semicircle of radius 50 grid cells. The custom-domain extension is experimental; see the [routing assumptions](docs/IRREGULAR_DOMAINS.md).
 
-\`\`\`sh
-python -m pytest tests
-\`\`\`
-
-The test suite checks numerical agreement against a stored Fortran reference run, stratigraphic mass balance, channel history, and semicircular-domain behavior.
-
-## Code and documentation
-
-| Location | Purpose |
+| Output | Meaning |
 |---|---|
-| [`src/deltamodel/`](src/deltamodel/) | Physical model: `model.py` (parameters and interface), `physics.py` (hydraulics, sediment, avulsion and stratigraphy), `history.py` (channel history) |
-| [`experiments/`](experiments/) | Domain comparisons and sensitivity experiments |
-| [`analysis/`](analysis/) | Residence times, reworking, compensation and network statistics |
-| [`network_models/`](network_models/) | Random-walk comparison models and observed-delta comparisons |
-| [`manuscripts/`](manuscripts/) | Separate stratigraphy and network-signature figure workflows and results |
-| [\`examples/\`](examples/) | Example model visualization |
-| [\`tests/\`](tests/) | Regression and validation tests |
-| [\`fortran/\`](fortran/) | Fortran implementation for reproducibility and comparison |
-| [**Model Development Guide**](docs/MODEL_DEVELOPMENT.md) | Governing equations, numerical methods, Python–Fortran code examples, implementation notes, and technical history |
+| `eta`, `levee`, `channel` | Final bed elevation, levee elevation and active channel |
+| `avulsions`, `path_log` | Avulsion events and sequential channel-path history |
+| `visit_mean`, `return_mean` | Channel residence and revisit statistics |
+| `strat_thickness`, `strat_type`, `strat_time` | Thickness, depositional type and timing of stratigraphic layers |
+| `land`, `shoreline`, `source` | Domain masks and zero-based source indices |
 
-The Python and Fortran implementations have been compared using matched initial conditions, including a full 710-effective-year run. Detailed numerical formulation and development notes are available in the [Model Development Guide](docs/MODEL_DEVELOPMENT.md).
+Lengths are in metres, discharges in cubic metres per second and simulation time in effective flood years. Divide effective years by `I_tavg` (default 0.05) to obtain equivalent calendar years. Use `stratigraphy=False` to omit stratigraphic bookkeeping without changing bed evolution.
 
-### Research workflows
+## Observed river deltas
 
-Install analysis dependencies with `pip install -e ".[research]"`.
+Nine mapped river-dominated deltas provide common geographical test cases: **Colville, Lena, Mossy, Niger, Red, Selenga, Yukon, Mississippi and Wax Lake**.
 
-- `python experiments/run_domain_comparison.py semicircle` runs the 5 km semicircular case; omit the case name to run all four domain cases.
-- `python experiments/run_robustness.py` runs the sensitivity cases.
-- `python network_models/random_walk.py RUN.pkl OUT.pkl [seed] [uniform]` builds a random-walk comparison using a completed simulation.
-- `python network_models/observed_deltas.py` uses external DIDNT and Dong et al. data; see the script for required environment variables.
-- `python manuscripts/stratigraphy/make_stratigraphy_figures.py` generates stratigraphy figures.
-- `python manuscripts/network_signatures/make_network_figures.py` and `make_short_paper_figures.py` generate the network manuscript figures. See their docstrings for required runs and inputs.
+The domains are network-derived nourishment areas, with mapped apex and shoreline locations. They are not necessarily the full geomorphological delta extent.
 
-Simulations are saved under `experiments/runs/` and signature runs under `experiments/runs/signatures/`. Set `DELTA_RUNS` and `SIG_RUNS` to use existing run directories. Previously generated local runs under `paper/runs/` and `paper/signatures/runs/` are not deleted or moved by this repository change; point these variables at those directories if needed.
+| Development stage | Status |
+|---|---|
+| Directed random-walk and Laplacian comparisons in observed domains | Implemented; preliminary results available |
+| Physical model with irregular raster boundaries | Implemented; synthetic-domain tests passed |
+| Export and connectivity validation of nine observed domains | All nine passed |
+| Short physical simulation in Wax Lake | Passed (0.2 effective years; no avulsions) |
+| Short physical simulations across all nine domains | Under evaluation |
+| Long-duration, physically parameterized comparisons | Planned |
 
-## Background and citation
+### Data setup
 
-The research builds on Puma et al., *On the connections between surficial processes and stratigraphy in river deltas* ([2016 preprint](https://arxiv.org/abs/1606.04558)), which examined channel residence time and its relationship to stratigraphic patterns. See [`CITATION.cff`](CITATION.cff) for repository citation metadata.
+The observed-domain workflows use DIDNT (Hariharan et al.) and the data and code associated with Dong et al. The original source files are kept locally, not distributed with this repository.
+
+See [data setup and source citations](data/README.md) and the [versioned provenance manifest](data/provenance.json) for exact filenames, source identifiers, checksums and licensing information.
+
+```sh
+python -m pip install -e ".[research,test]"
+# After obtaining the source archives listed in data/README.md:
+python scripts/setup_data.py --source ~/Downloads
+python experiments/run_observed_deltas.py export
+```
+
+### Run the physical model in observed boundaries
+
+```sh
+# Short numerical pilot for Wax Lake
+python experiments/run_observed_deltas.py run --delta Wax --years 0.2
+
+# Short pilots for all nine deltas
+python experiments/run_observed_deltas.py run --years 0.2
+```
+
+These are controlled geometry-only pilots with the original idealized physical parameters. They are not calibrated simulations of individual rivers. Longer experiments require assessment of discharge, sediment supply, spatial resolution, spin-up and routing sensitivity.
+
+See [observed-domain physical experiments](docs/OBSERVED_DELTA_PHYSICS.md) for the numerical assumptions, outputs and validation gates.
+
+### Run the comparison models
+
+```sh
+# Observed-domain random-walk comparisons (all nine)
+python network_models/observed_deltas.py
+
+# Additional comparisons including Laplacian growth (Wax Lake example)
+python network_models/observed_deltas.py --extra experiments/runs/extra_nulls.json Wax
+```
+
+The observed-domain comparison routines currently reside together in [observed_deltas.py](network_models/observed_deltas.py). A separate radial random-walk model, which preserves the avulsion sequence of an idealized physical run, is available in [random_walk.py](network_models/random_walk.py). These workflows do not yet share a single unified simulation API.
+
+## Validation
+
+```sh
+python -m pip install -e ".[test]"
+python -m pytest -v tests
+```
+
+Automated tests cover agreement with a stored 30-effective-year corrected Fortran reference, stratigraphic mass balance, channel-path history, idealized domains, custom-domain routing and the observed-geometry adapter. A full 710-effective-year Python–Fortran comparison is documented in the [Model Development Guide](docs/MODEL_DEVELOPMENT.md).
+
+Passing regression tests establishes numerical consistency for the tested configurations, not empirical validation of the individual river deltas. In particular, the experimental custom routing rule restricts eligible steps to those progressing toward the shoreline; sensitivity to this constraint remains a research priority.
+
+## Repository organization and documentation
+
+| Directory | Contents |
+|---|---|
+| [src/deltamodel/](src/deltamodel/) | Process-based physics, parameters, domain geometry and channel history |
+| [network_models/](network_models/) | Random walks, Laplacian growth, observed networks and geometry adapter |
+| [experiments/](experiments/) | Domain comparisons, sensitivity tests and observed-domain simulations |
+| [analysis/](analysis/) | Residence times, reworking, compensation and network metrics |
+| [manuscripts/](manuscripts/) | Reproducible manuscript figure scripts and existing results |
+| [examples/](examples/) | Simple visualization and model examples |
+| [fortran/](fortran/) | Fortran implementation for numerical comparison |
+| [tests/](tests/) | Automated regression and consistency tests |
+| [data/](data/) | Source provenance and local data setup |
+| [scripts/](scripts/) | Data preparation utilities |
+
+Further documentation:
+
+- [Model Development Guide](docs/MODEL_DEVELOPMENT.md): governing equations, numerical formulation, Fortran correspondence and corrections.
+- [Irregular domains](docs/IRREGULAR_DOMAINS.md): raster geometry, routing and boundary assumptions.
+- [Observed-delta physics](docs/OBSERVED_DELTA_PHYSICS.md): data integration and experiment design.
+- [Data provenance](data/README.md): sources, archive verification and local directory layout.
+
+### Reproduce the existing research workflows
+
+```sh
+python -m pip install -e ".[research]"
+python experiments/run_domain_comparison.py semicircle
+python experiments/run_robustness.py
+```
+
+The manuscript scripts under [manuscripts/](manuscripts/) document their required simulation cases, data inputs and figure-generation commands in their module docstrings. Generated simulations are stored under `experiments/runs/` by default and excluded from Git. Existing run directories can be selected with `DELTA_RUNS` and `SIG_RUNS`.
+
+## Citation
+
+The physical model builds on:
+
+Puma, M. J., Muneepeerakul, R., Paola, C., Rinaldo, A., & Rodriguez-Iturbe, I. (2016). *On the connections between surficial processes and stratigraphy in river deltas*. [arXiv:1606.04558](https://arxiv.org/abs/1606.04558). Preprint; revised manuscript in preparation.
+
+Please also record the repository URL and commit SHA used for your analysis. Machine-readable citation metadata is in [CITATION.cff](CITATION.cff). Cite the original data providers when using observed geographical data.
+
+## Contributing
+
+Questions, reproducibility problems and proposed improvements are welcome through [GitHub Issues](https://github.com/mjpuma/RiverDeltaModel/issues). Include the commit SHA, Python version, simulation parameters, random seed and a minimal reproducible example where possible. Changes to physical or numerical assumptions should be documented and accompanied by regression tests.
 
 ## License
 
-MIT. See [\`LICENSE\`](LICENSE).
+The source code is released under the [MIT License](LICENSE). Third-party input datasets retain their original licensing and attribution requirements; see [data/README.md](data/README.md).
