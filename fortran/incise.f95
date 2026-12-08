@@ -43,7 +43,7 @@ else
       endif
                
       if (layernow == 1) then
-         ! Correction 8 (2026): erosion into the initial deposit lowers it
+         ! erosion into the initial deposit lowers it
          if (elev_remain < 0.d0) strat(ii,jj,1) = strat(ii,jj,1) + elev_remain
          EXIT
       endif

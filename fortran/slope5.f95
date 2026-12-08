@@ -1,7 +1,6 @@
 subroutine slope5(i,j,latbond,xmax,eta,L,L_act,S)
 implicit none
-!@sum Subroutine to compute the slope of surrounding 
-!@sum deposition of fine sediments
+!@sum Compute slopes to neighboring cells, accounting for domain boundaries.
                                                         
 !@auth M.J. Puma             
 !  

@@ -1,14 +1,12 @@
 Program delta5_main
 implicit none
 !***********************************************************************
-!     Routine:  delta_main.f95                                         *
+!     Routine:  delta5_main.f95                                         *
 !     Function:  Model for river delta stratigraphy that simulates     *   
 !                sediment dynamics, river avulsion, and sea level      *
 !                change                                                *
 !     Written:  Aug-Sept 2006                                          *
 !     By:       M.J. Puma                                              *
-!     Revised:  2026, corrections 1-9 marked 'Correction N (2026)'.    *
-!               See README.md for the list.                            *
 !***********************************************************************
     
 integer*4, parameter :: prec10 = selected_real_kind(10)
@@ -430,7 +428,7 @@ do
   ! Identify next active cell 
    itemp0 = maxloc(S,1) 
    if (S(itemp0) == -999.d0) then
-      ! Correction 7 (2026): no free neighbour: continue straight downstream
+      ! no free neighbour: continue straight downstream
       itemp0 = 3
    endif
    itemp = coord(itemp0,1)
@@ -479,7 +477,7 @@ do k = 1,num_act
      eta_act(k) = levee_act(k) - chan(k)
      depth_temp = chan(k)
      eta(i,j) = eta_act(k)
-     ! Correction 5 (2026): reset the reference elevation, so the cut is not
+     ! reset the reference elevation, so the cut is not
      !  later recorded as negative deposition
      old_eta(i,j) = eta(i,j)
    endif
@@ -601,7 +599,7 @@ do
             if (k == num_act) then 
                qt(k)  = qtback - qt_dif
             else
-               ! Correction 1 (2026): invert qt_dif = a_u*(qtback-qt) + (1-a_u)*(qt-qtfrnt)
+               ! invert qt_dif = a_u*(qtback-qt) + (1-a_u)*(qt-qtfrnt)
                qt(k) = (qt_dif - a_u*qtback + (1.d0-a_u)*qtfrnt) / (1.d0 - 2.d0*a_u)
             endif
          else 
@@ -709,7 +707,7 @@ do
       itemp0 = maxloc(S,1) 
       itemp = coord(itemp0,1)
       jtemp = coord(itemp0,2)
-      ! Correction 3 (2026): length from (i,j) to the next channel cell
+      ! length from (i,j) to the next channel cell
       if ((i_act /= i) .and. (j_act /= j)) then
          L_act = L(2)
       else
@@ -719,7 +717,7 @@ do
       avul_cond = beta*Hij(i,j)
 
      ! Check if avulsion criterion is met
-     ! Correction 7 (2026): a cell with no free neighbour cannot avulse
+     ! a cell with no free neighbour cannot avulse
      avul_test = .false.
      if (S(itemp0) /= -999.d0) then
         avul_test = ((eta(i,j)-avul_cond-eta(i+itemp,j+jtemp)) / L(itemp0) ) > &
@@ -770,7 +768,7 @@ do
           ! Identify next active cell 
             itemp0 = maxloc(S,1) 
             if (S(itemp0) == -999.d0) then
-               ! Correction 7 (2026): no free neighbour: continue straight downstream
+               ! no free neighbour: continue straight downstream
                itemp0 = 3
             endif
             itemp = coord(itemp0,1)
@@ -809,7 +807,7 @@ do
                eta_act(k) = levee_act(k) - chan(k)
                depth_temp = chan(k)
                eta(i,j) = eta_act(k)
-               ! Correction 9 (2026): remove the thickness actually cut, not a full channel depth
+               ! Remove the actual incised thickness.
                delta_incise = eta(i,j) - eta_before
                call incise(i,j,delta_incise,sed_typ,sed_tim,top_lay,strat)
             endif
@@ -828,7 +826,7 @@ do
 
             if (S_act(k)< 10d-8) then
                S_act(k) = S_incise
-               ! Correction 2 (2026): length of this step (was L(itemp0), left over from another step)
+               ! Length of the current channel step.
                new_eta =  eta(i,j) - S_incise * L(i_on)   
                delta_incise = new_eta - eta(i_next,j_next)          
 
@@ -971,7 +969,7 @@ do
 enddo ! end time loop
 
 !**********************************************************************
-! Correction 4 (2026): add the deposition since the last avulsion
+! add the deposition since the last avulsion
 call strat3D(xmax,ymax,delta_strat,sed_typ,sed_tim,top_lay,strat)
 nlay_max = maxval(top_lay(1:xmax,1:ymax+1))
 
@@ -979,7 +977,7 @@ do zz = 1,xmax
    do zzz = 1,(ymax+1)
       flag_layer = 1
 
-      ! Correction 4 (2026): loop over this column's layers (was 1,num_avul)
+      ! Loop over all layers in this column.
       do kk = 1,top_lay(zz,zzz)
          if ((sed_typ(zz,zzz,kk)==1).and. (sed_tim(zz,zzz,kk)>teq)) then
             depth_over(zz,zzz) = depth_over(zz,zzz) + strat(zz,zzz,kk)   
@@ -1053,7 +1051,7 @@ write(*,80) t
 80  format(1x,'time =',e15.6)
 
 !**********************************************************************
-! Correction 4 (2026): write every layer (was 1,num_avul, which left out the last ones)
+! Write every layer in the column.
 do k=1,nlay_max
    
    write(nstrat2,82) (strat(i,2,k),i=1,xmax)

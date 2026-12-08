@@ -1,7 +1,7 @@
 subroutine  tim_visit(t,xmax,ymax,latbond,flag_visit,last_t,visit,visit_num,Tv_series,&
                         flag_visit2,last_t2,visit2,visit_num2,Tv_series2)
 implicit none
-!@sum Keeps track time btw chnnel visits and number of visits                                 
+!@sum Track channel residence times, revisit intervals and visit counts                                 
 !@auth M.J. Puma 
 
 integer*4, parameter :: prec10 = selected_real_kind(10)
@@ -28,7 +28,7 @@ do i = 1,xmax
     elseif((latbond(i,j) == 0).and.(flag_visit(i,j)==1))then
        visit_num(i,j) = visit_num(i,j) + 1
        temp = visit_num(i,j)       
-       ! Correction (2026): the series holds nvis visits; it used to write past its end
+       ! Store at most nvis individual visits.
        if (temp <= nvis) Tv_series(i,j,temp) = t - last_t(i,j)
        visit(i,j) = visit(i,j) + (t - last_t(i,j))
 

@@ -9,7 +9,7 @@ integer*4, parameter :: xlim = 71
 integer*4, parameter :: ylim = 51
 
 
-! Correction (2026): unit 12 is levout.txt in the main program; use another unit
+! Use a separate input unit; unit 12 is reserved for levee output.
 integer*4, parameter :: neta_in = 90
 
 real(kind = prec10),dimension(xlim,ylim) ::  eta

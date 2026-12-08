@@ -1,7 +1,7 @@
 subroutine backwater(num_act,i_vec,j_vec,H_0,S_act,deltaL_act,&
                      ks,qw_zero,alpha_r,g,H,Hij)
 implicit none
-!@sum Subroutine to flow depths from the backwater formulation                                            
+!@sum Compute flow depths using the backwater formulation                                            
 !@auth M.J. Puma 
 
 integer*4, parameter :: prec10 = selected_real_kind(10)
@@ -45,7 +45,7 @@ do
             
        if(Hpred>0.d0) then
           Fr2 = qw_zero**2.d0/ g / (Hpred**3.d0)
-          ! Correction 6 (2026): friction coefficient at the predicted depth
+          ! friction coefficient at the predicted depth
           Cf = (1.d0/alpha_r**2.d0) * ((Hpred/ks)**(-1.d0/3.d0))
           fn = (S_temp - Cf*Fr2) * deltaL_temp / (1.d0-Fr2) 
           H(k-1) = H_temp - 0.5d0*(fnp + fn)
