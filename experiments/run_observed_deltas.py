@@ -16,6 +16,8 @@ import os
 from pathlib import Path
 import sys
 import traceback
+from concurrent.futures import ProcessPoolExecutor, as_completed
+import multiprocessing
 
 import numpy as np
 
@@ -49,12 +51,12 @@ def export_grid(name, output):
             "area_km2": float(obs.grid.active.sum() * obs.cell_size_m**2 / 1e6)}
 
 
-def run_case(obs, years, spinup, seed, roughness=0.25):
+def run_case(obs, years, spinup, seed, roughness=0.25, **execution):
     # Geometry-only baseline: retain the original physical forcing, including
     # Qw and Qs. These are NOT measured values for any named river.
     p = Params(domain="custom", a=obs.cell_size_m, tmax=years, teq=spinup)
     eta = initial_bed(p, seed=seed, roughness=roughness, grid=obs.grid)
-    result = run(p, eta0=eta, grid=obs.grid, stratigraphy=False, nvis=1)
+    result = run(p, eta0=eta, grid=obs.grid, stratigraphy=False, nvis=1, **execution)
     if not np.isfinite(result.eta[obs.grid.active]).all():
         raise RuntimeError("non-finite active bed elevation")
     if np.any(result.channel[~obs.grid.active]):
@@ -80,11 +82,28 @@ def run_case(obs, years, spinup, seed, roughness=0.25):
 
 
 def save_case(obs, args):
-    p, result, residence = run_case(obs, args.years, args.spinup,
-                                     args.seed, args.roughness)
+    checkpoint = args.output / "checkpoints" / (obs.name + ".npz")
+    def progress(info):
+        eta = info["eta_seconds"]
+        eta_label = "unknown" if eta is None else f"{eta / 60:.1f} min"
+        print(f'{obs.name}: {info["effective_year"]:.4f}/{info["target_year"]:g} '
+              f'effective years ({info["percent"]:.2f}%), '
+              f'{info["avulsions"]} avulsions, '
+              f'elapsed {info["elapsed_seconds"] / 60:.1f} min, ETA {eta_label}',
+              flush=True)
+
+    p, result, residence = run_case(
+        obs, args.years, args.spinup, args.seed, args.roughness,
+        progress=progress if args.progress_every > 0 else None,
+        progress_interval=args.progress_every,
+        checkpoint=checkpoint if args.checkpoint_every > 0 or args.resume else None,
+        checkpoint_interval=args.checkpoint_every if args.checkpoint_every > 0 else float(1e100),
+        resume=args.resume and checkpoint.exists())
     args.output.mkdir(parents=True, exist_ok=True)
+    target = args.output / (obs.name + ".npz")
+    temporary = target.with_name(target.stem + ".tmp.npz")
     np.savez_compressed(
-        args.output / (obs.name + ".npz"), name=obs.name,
+        temporary, name=obs.name,
         active=obs.grid.active, shoreline=obs.grid.shoreline,
         source=obs.grid.source, cell_size_m=obs.cell_size_m,
         origin_xy_m=obs.origin_xy_m, crs=obs.crs,
@@ -93,6 +112,7 @@ def save_case(obs, args):
         residence=residence, path_log=result.path_log,
         avulsion_index=result.avulsion_index,
     )
+    os.replace(temporary, target)
     land = result.land
     return {
         "status": "success", "parameters": asdict(p),
@@ -106,6 +126,35 @@ def save_case(obs, args):
     }
 
 
+
+def process_case(name, args):
+    directory = args.grids if args.action == "export" else args.output
+    target = directory / (name + ".npz")
+    try:
+        # Avoid clobbering a previous successful output if a restart is rejected.
+        if args.action == "export":
+            if target.exists():
+                target.unlink()
+            return {"status": "success", **export_grid(name, directory)}
+        checkpoint = directory / "checkpoints" / (name + ".npz")
+        if checkpoint.exists() and not args.resume:
+            raise FileExistsError(f"Checkpoint exists: {checkpoint}; use --resume or a new output directory")
+        obs = ObservedGrid.load(args.grids / (name + ".npz"))
+        if obs.name != name:
+            raise ValueError("exported grid name mismatch")
+        return save_case(obs, args)
+    except Exception as exc:
+        traceback.print_exc()
+        return {"status": "failed", "error": str(exc)}
+
+
+def write_summary(directory, report):
+    path = directory / "summary.json"
+    temporary = directory / "summary.json.tmp"
+    temporary.write_text(json.dumps(report, indent=2, allow_nan=False))
+    os.replace(temporary, path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["export", "run"])
@@ -116,30 +165,42 @@ def main():
     parser.add_argument("--spinup", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--roughness", type=float, default=0.25)
+    parser.add_argument("--jobs", type=int, default=1, help="Independent delta worker processes")
+    parser.add_argument("--progress-every", type=float, default=30., help="Progress interval in wall seconds; 0 disables")
+    parser.add_argument("--checkpoint-every", type=float, default=300., help="Checkpoint interval in wall seconds; 0 disables")
+    parser.add_argument("--resume", action="store_true", help="Resume matching checkpoints, start missing cases")
     args = parser.parse_args()
+    if (args.jobs < 1 or len(set(args.delta)) != len(args.delta) or
+            not all(np.isfinite(v) and v >= 0 for v in
+                    (args.progress_every, args.checkpoint_every, args.roughness, args.years, args.spinup))):
+        parser.error("Require positive jobs, unique deltas and finite nonnegative settings")
+    if args.resume and args.action != "run":
+        parser.error("--resume is only valid for run")
     if not 0 <= args.spinup < args.years or args.roughness < 0:
         parser.error("require 0 <= spinup < years and roughness >= 0")
     directory = args.grids if args.action == "export" else args.output
     directory.mkdir(parents=True, exist_ok=True)
     report = {}
-    for name in args.delta:
-        # Never allow a failed rerun to leave a stale output masquerading as success.
-        target = directory / (name + ".npz")
-        if target.exists():
-            target.unlink()
-        try:
-            if args.action == "export":
-                report[name] = {"status": "success", **export_grid(name, directory)}
-            else:
-                obs = ObservedGrid.load(args.grids / (name + ".npz"))
-                if obs.name != name:
-                    raise ValueError("exported grid name mismatch")
-                report[name] = save_case(obs, args)
-        except Exception as exc:
-            report[name] = {"status": "failed", "error": str(exc)}
-            traceback.print_exc()
-        print(name, report[name], flush=True)
-    (directory / "summary.json").write_text(json.dumps(report, indent=2, allow_nan=False))
+    def record(name, row):
+        report[name] = row
+        print(name, row, flush=True)
+        write_summary(directory, report)
+
+    if args.jobs == 1 or len(args.delta) == 1:
+        for name in args.delta:
+            record(name, process_case(name, args))
+    else:
+        # Spawn avoids sharing initialized Numba runtime state across forked processes.
+        with ProcessPoolExecutor(max_workers=min(args.jobs, len(args.delta)),
+                                 mp_context=multiprocessing.get_context("spawn")) as pool:
+            futures = {pool.submit(process_case, name, args): name for name in args.delta}
+            for future in as_completed(futures):
+                name = futures[future]
+                try:
+                    row = future.result()
+                except Exception as exc:
+                    row = {"status": "failed", "error": str(exc)}
+                record(name, row)
     return int(any(row["status"] != "success" for row in report.values()))
 
 

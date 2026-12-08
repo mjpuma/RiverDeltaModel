@@ -59,3 +59,41 @@ not a simultaneous multi-distributary flow solution.
    designated shoreline without leaving the domain.
 4. Establish physically defensible time horizons, parameter sets, and
    grid-resolution and routing sensitivity before generating research figures.
+
+## Long-running experiments
+
+The observed-domain runner reports simulation year, fraction complete, cumulative
+avulsions, elapsed wall time and an approximate remaining wall time every 30
+seconds by default. The first compilation may take longer than one reporting
+interval; the ETA is based on simulation progress in the current invocation
+and can vary substantially as avulsions and adaptive time steps change.
+
+```sh
+python experiments/run_observed_deltas.py run --delta Wax --years 1000 --spinup 200 \
+  --output experiments/runs/observed_physics_1000yr_managed
+# After interruption, repeat the identical command with --resume:
+python experiments/run_observed_deltas.py run --delta Wax --years 1000 --spinup 200 \
+  --output experiments/runs/observed_physics_1000yr_managed --resume
+# Independent deltas can run on separate cores; start conservatively:
+python experiments/run_observed_deltas.py run --years 10 --spinup 2 --jobs 3 \
+  --output experiments/runs/observed_physics_10yr_parallel
+```
+
+Full numerical checkpoints are written atomically to the output directory's
+`checkpoints/` subdirectory after the first block, every 300 wall seconds, and
+on completion. The archive contains mutable solver state, including the
+current channel, bed, time, stratigraphy, visits and full avulsion history.
+Resume checks the exact numerical inputs and solver source; changing the
+seed, target duration, initial geometry or solver source invalidates a restart.
+Checkpoints are retained after completion and are not distributed. Use separate
+output directories for distinct parameter sets and avoid simultaneous jobs
+writing to the same directory. A pre-existing run started before this feature
+cannot be checkpointed retroactively.
+
+Use `--progress-every SECONDS` and `--checkpoint-every SECONDS` to adjust
+wall-clock intervals (0 disables periodic reporting or saving respectively).
+`--jobs N` runs up to N independent deltas, not N threads on one delta.
+The parent process writes the summary after each completed case. More workers
+consume more memory and disk bandwidth. Output archives are replaced atomically
+on success; check the current summary to distinguish failed reruns from older
+successful outputs.

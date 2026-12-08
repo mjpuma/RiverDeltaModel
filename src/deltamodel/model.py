@@ -1,6 +1,5 @@
 """
-Cellular model of river delta evolution with backwater hydraulics, avulsion and
-stratigraphy (Puma, Muneepeerakul, Paola, Rinaldo and Rodriguez-Iturbe, arXiv:1606.04558).
+Cellular model of river delta evolution with backwater hydraulics, avulsion and stratigraphy.
 
     from deltamodel import Params, run
     res = run(Params(tmax=110.0), seed=1)
@@ -192,7 +191,8 @@ class Result:
 
 
 def run(p: Params = None, eta0=None, seed=None, save_snapshots=False, nvis=100,
-        stratigraphy=True, grid=None):
+        stratigraphy=True, grid=None, *, progress=None, progress_interval=30.,
+        checkpoint=None, checkpoint_interval=300., resume=False, chunk_steps=1000):
     """Run the model.
 
     p        : Params (defaults: the May 2007 settings)
@@ -202,6 +202,10 @@ def run(p: Params = None, eta0=None, seed=None, save_snapshots=False, nvis=100,
     nvis     : number of individual visit durations stored per cell (the Fortran keeps 100)
     stratigraphy : False skips the stratigraphy bookkeeping (it does not affect the flow or
                the bed), which saves memory on large domains
+    progress : optional callback receiving a progress dictionary (wall-clock ETA is approximate)
+    checkpoint : optional path to a full numerical restart archive; resume=True loads it
+    progress_interval, checkpoint_interval : wall-clock seconds between reports/saves
+    chunk_steps : initial number of accepted-step attempts per compiled block
     """
     p = p or Params()
     xmax, ymax, imidx, active, terminal = geometry(p, grid)
@@ -228,7 +232,9 @@ def run(p: Params = None, eta0=None, seed=None, save_snapshots=False, nvis=100,
         c["ks"], c["alpha_so"], c["alpha_sa"], c["S_incise"], c["H_down"], c["sea_rise"],
         c["subside"], c["fine_dep"], c["a_u"], c["small"], bool(save_snapshots),
         (4 if custom else 256), int(nvis), bool(stratigraphy),
-        custom, source_j, rank)
+        custom, source_j, rank, progress=progress, progress_interval=progress_interval,
+        checkpoint=checkpoint, checkpoint_interval=checkpoint_interval, resume=resume,
+        chunk_steps=chunk_steps)
     (status, t, num_avul, num_act, eta, levee, latbond, top_lay, avul, strat, styp, stim, Havg,
      visit, vnum, visit2, vnum2, Tv, Tv2, vover, dch, dov, nchl, qout, snap, snap_t, nsnap, avul_ind, hist) = out
     if status != 0:
