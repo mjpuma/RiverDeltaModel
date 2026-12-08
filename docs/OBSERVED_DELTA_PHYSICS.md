@@ -12,9 +12,10 @@ network-derived boundaries, not independently delineated geomorphic delta
 polygons. The observed channel centerlines are stored for comparison but are
 not used as simulated paths or initial bed elevations.
 
-Install the repository with `pip install -e ".[research,test]"` and set
-DIDNT_DIR, DONG_CSV and OUTLETS_DIR to the external datasets already used
-in the manuscript analysis. The original inputs are not in this repository.
+Install the repository with `pip install -e ".[research,test]"` and follow
+[data setup and provenance](../data/README.md). The original inputs are
+kept locally under data/, not in Git. DIDNT_DIR, DONG_CSV and OUTLETS_DIR
+can override the default paths.
 
 ```sh
 python experiments/run_observed_deltas.py export

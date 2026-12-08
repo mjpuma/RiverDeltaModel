@@ -25,3 +25,8 @@ manuscripts/network_signatures/figures/summaries.pkl
 !manuscripts/stratigraphy/figures/*.png
 !manuscripts/network_signatures/figures/*.png
 !manuscripts/network_signatures/figures/short/*.png
+
+# Third-party data: track only provenance and documentation
+/data/*
+!/data/README.md
+!/data/provenance.json

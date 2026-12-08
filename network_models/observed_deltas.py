@@ -28,6 +28,7 @@ supplementary data and code of Dong et al. (2026).
 import json
 import os
 import sys
+from pathlib import Path
 from collections import defaultdict
 
 import numpy as np
@@ -36,6 +37,11 @@ import shapefile
 from pyproj import CRS, Transformer
 from scipy import ndimage
 from skimage.draw import line as draw_line
+
+ROOT = Path(__file__).resolve().parents[1]
+os.environ.setdefault("DIDNT_DIR", str(ROOT / "data/DIDNT"))
+os.environ.setdefault("DONG_CSV", str(ROOT / "data/dong/master_text.csv"))
+os.environ.setdefault("OUTLETS_DIR", str(ROOT / "data/dong/outlet_metrics"))
 
 SQ2 = np.sqrt(2.0)
 NBR = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]

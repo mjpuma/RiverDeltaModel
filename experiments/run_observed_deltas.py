@@ -5,8 +5,8 @@ Examples (from the repository root):
     python experiments/run_observed_deltas.py run --delta Wax --years 0.2
     python experiments/run_observed_deltas.py run --years 10 --spinup 2
 
-Export requires DIDNT_DIR, DONG_CSV and OUTLETS_DIR (the same inputs used
-by network_models/observed_deltas.py). Run accepts exported NPZ files without
+Export uses data/ by default; DIDNT_DIR, DONG_CSV and OUTLETS_DIR override
+those locations. Run accepts exported NPZ files without
 requiring the original geospatial datasets. Times are effective flood years.
 """
 import argparse
@@ -36,8 +36,9 @@ def export_grid(name, output):
     import pandas as pd
     from network_models.observed_deltas import Delta
 
-    delta = Delta(name, os.environ["DIDNT_DIR"],
-                  pd.read_csv(os.environ["DONG_CSV"]), os.environ["OUTLETS_DIR"])
+    delta = Delta(name, os.environ.get("DIDNT_DIR", str(ROOT / "data/DIDNT")),
+                  pd.read_csv(os.environ.get("DONG_CSV", str(ROOT / "data/dong/master_text.csv"))),
+                  os.environ.get("OUTLETS_DIR", str(ROOT / "data/dong/outlet_metrics")))
     obs = ObservedGrid.from_delta(delta)
     obs.save(output / (name + ".npz"))
     return {"shape": list(obs.grid.active.shape),

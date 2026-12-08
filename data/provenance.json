@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "recorded": "2026-12-08",
+  "note": "Checksums of user-supplied copies, not original download date. Original download dates unknown.",
+  "files": [
+    {
+      "name": "u732j-osfstorage-archive.zip",
+      "bytes": 44410057,
+      "sha256": "ecd35328fd70a51aa864c11012179ef59dbb8c9e65e24a9d3453c990d3014563",
+      "source": "https://doi.org/10.17605/OSF.IO/U732J",
+      "license": "Not independently verified; do not redistribute",
+      "destination": "DIDNT/"
+    },
+    {
+      "name": "master_text.csv",
+      "bytes": 858393,
+      "sha256": "fc6f61a1b90190a8f84c1087819964bbb27a6537f4a0786af97b85173254680f",
+      "published_md5": "abeaf25db49da2a6b717664af21e6749",
+      "source": "https://doi.org/10.5281/zenodo.17029586",
+      "version": "v1 (2025-09-02)",
+      "license": "CC-BY-4.0",
+      "destination": "dong/master_text.csv"
+    },
+    {
+      "name": "outlet_metrics.zip",
+      "bytes": 38808,
+      "sha256": "338af19de571e1ce80a120b7d462bc56e48cda5440ffa00af3b4c25083d62bc0",
+      "published_md5": "3b728020eec27f95960ae663eedf658c",
+      "source": "https://doi.org/10.5281/zenodo.17029586",
+      "version": "v1 (2025-09-02)",
+      "license": "CC-BY-4.0",
+      "destination": "dong/outlet_metrics/"
+    },
+    {
+      "name": "science.ady6805_data_s1_to_s3.zip",
+      "bytes": 384128,
+      "sha256": "7c5e2bbd05ad8bdcab052d10570508b2c73dd801c5d4e46fa288a31b5bc1936d",
+      "source": "https://doi.org/10.1126/science.ady6805",
+      "license": "Supplementary-data redistribution terms not independently verified",
+      "destination": "dong/supplement/"
+    }
+  ]
+}
