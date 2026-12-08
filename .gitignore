@@ -30,3 +30,8 @@ manuscripts/network_signatures/figures/summaries.pkl
 /data/*
 !/data/README.md
 !/data/provenance.json
+
+# Local diagnostics and simulation logs
+/tests/fortran_build_strict/
+/tests/reference_strict.sh
+/*.log
