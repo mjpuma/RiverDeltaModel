@@ -28,7 +28,7 @@ RiverDeltaModel is an open research framework for investigating how physical pro
 | **Directed random-walk model** | Stochastic routing subject to geographical constraints; variants match observed network density or preserve the physical model's avulsion sequence | Test which network properties can arise without evolving topography or explicit sediment transport |
 | **Laplacian growth model** | Sequential channel growth in a potential field that is recomputed as the network develops; existing channels screen the field | Test whether field-guided growth and competition explain spatial organization |
 
-The process-based model ([Python source](src/deltamodel/), [original and corrected Fortran](fortran/)) is the foundation of the project. The random-walk and Laplacian formulations are comparison models, not alternative implementations of the same hydraulic equations.
+The process-based model ([Python source](src/deltamodel/), [earlier Fortran implementation](fortran/)) is the foundation of the project. The random-walk and Laplacian formulations are comparison models, not alternative implementations of the same hydraulic equations.
 
 The time-integrated physical channel footprint represents **successive active channel paths**, rather than a simultaneous hydraulic solution for multiple distributaries. The comparison networks represent accumulated network geometry.
 
@@ -163,7 +163,7 @@ python -m pip install -e ".[test]"
 python -m pytest -v tests
 ```
 
-Automated tests cover agreement with a stored 30-effective-year corrected Fortran reference, stratigraphic mass balance, channel-path history, idealized domains, custom-domain routing and the observed-geometry adapter. A full 710-effective-year Python–Fortran comparison is documented in the [Model Development Guide](docs/MODEL_DEVELOPMENT.md).
+Automated tests cover agreement with a stored 30-effective-year Fortran reference, stratigraphic mass balance, channel-path history, idealized domains, custom-domain routing and the observed-geometry adapter. A full 710-effective-year Python–Fortran comparison is documented in the [Model Development Guide](docs/MODEL_DEVELOPMENT.md).
 
 Passing regression tests establishes numerical consistency for the tested configurations, not empirical validation of the individual river deltas. In particular, the experimental custom routing rule restricts eligible steps to those progressing toward the shoreline; sensitivity to this constraint remains a research priority.
 
@@ -184,7 +184,7 @@ Passing regression tests establishes numerical consistency for the tested config
 
 Further documentation:
 
-- [Model Development Guide](docs/MODEL_DEVELOPMENT.md): governing equations, numerical formulation, Fortran correspondence and corrections.
+- [Model Development Guide](docs/MODEL_DEVELOPMENT.md): governing equations, numerical formulation, Fortran implementation and numerical methods.
 - [Irregular domains](docs/IRREGULAR_DOMAINS.md): raster geometry, routing and boundary assumptions.
 - [Observed-delta physics](docs/OBSERVED_DELTA_PHYSICS.md): data integration and experiment design.
 - [Data provenance](data/README.md): sources, archive verification and local directory layout.
@@ -201,11 +201,7 @@ The manuscript scripts under [manuscripts/](manuscripts/) document their require
 
 ## Citation
 
-The physical model builds on:
-
-Puma, M. J., Muneepeerakul, R., Paola, C., Rinaldo, A., & Rodriguez-Iturbe, I. (2016). *On the connections between surficial processes and stratigraphy in river deltas*. [arXiv:1606.04558](https://arxiv.org/abs/1606.04558). Preprint; revised manuscript in preparation.
-
-Please also record the repository URL and commit SHA used for your analysis. Machine-readable citation metadata is in [CITATION.cff](CITATION.cff). Cite the original data providers when using observed geographical data.
+If you use RiverDeltaModel in your research, cite the software repository and record the commit SHA used for your analysis. Machine-readable citation metadata is in [CITATION.cff](CITATION.cff). Cite the original data providers when using observed geographical data.
 
 ## Contributing
 
