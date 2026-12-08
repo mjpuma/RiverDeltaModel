@@ -14,10 +14,6 @@ RiverDeltaModel is an open research framework for investigating how physical pro
 
 **Scientific question:** Which properties of observed river-delta networks require an explanation based on physical processes, and which can emerge from geometry or simpler growth mechanisms?
 
-![Simulated bed elevation and avulsion distribution](assets/delta_710yr.png)
-
-*Process-based simulation in the original idealized domain: final bed elevation and active channel (left), and avulsion distribution after spin-up (right). The simulation spans 710 effective flood years; it is not a reconstruction of an observed delta.*
-
 <!-- BEGIN OBSERVED THREE-MODEL FIGURE -->
 
 ![Wax Lake observed centerlines and three modeled channel networks](assets/three_model_comparison_Wax.png)
