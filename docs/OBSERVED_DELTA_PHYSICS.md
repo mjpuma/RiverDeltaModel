@@ -97,3 +97,18 @@ The parent process writes the summary after each completed case. More workers
 consume more memory and disk bandwidth. Output archives are replaced atomically
 on success; check the current summary to distinguish failed reruns from older
 successful outputs.
+
+### Batch following the Wax Lake pilot
+
+From the repository root, run `bash experiments/run_remaining_deltas.sh` to
+start or resume Colville, Lena, Mossy, Niger, Red, Selenga, Yukon, and Mississippi.
+The batch uses the existing exported grids and the Wax Lake pilot settings
+of 1,000 effective years, 200 effective years of spin-up, seed 2026, and
+0.25 m initial roughness with the original idealized forcing. It defaults to
+three worker processes. Set `DELTA_JOBS` to change the worker count or `PYTHON`
+to select the Python executable.
+
+The batch writes to `experiments/runs/observed_physics_1000yr_remaining/`.
+It appends progress and errors to `progress.log`, updates `summary.json`
+as cases finish, and stores a separate restart archive per delta under
+`checkpoints/`. Run only one copy of this launcher at a time.

@@ -18,6 +18,14 @@ RiverDeltaModel is an open research framework for investigating how physical pro
 
 *Process-based simulation in the original idealized domain: final bed elevation and active channel (left), and avulsion distribution after spin-up (right). The simulation spans 710 effective flood years; it is not a reconstruction of an observed delta.*
 
+<!-- BEGIN OBSERVED THREE-MODEL FIGURE -->
+
+![Wax Lake observed centerlines and three modeled channel networks](assets/three_model_comparison_Wax.png)
+
+*Wax Lake geometry-only pilot. The physical panel shows successive channel paths ranked by cumulative residence time after 200 effective years of spin-up in the 1,000-effective-year simulation. The panels show 25 selected physical paths, 28 directed random-walk paths, and 30 Laplacian-growth paths against a target of 31 mapped outlets. The observed geometry defines the common pale blue termination zone. Physical forcing is idealized, and the panels have different channel densities.*
+
+<!-- END OBSERVED THREE-MODEL FIGURE -->
+
 [Quick start](#quick-start) · [Three models](#three-modeling-approaches) · [Observed deltas](#observed-river-deltas) · [Validation](#validation) · [Documentation](#repository-organization-and-documentation) · [Citation](#citation)
 
 ## Three modeling approaches
@@ -116,6 +124,7 @@ The domains are network-derived nourishment areas, with mapped apex and shorelin
 | Short physical simulation in Wax Lake | Passed (0.2 effective years; no avulsions) |
 | Short physical simulations across all nine domains | All nine passed (0.2 effective years) |
 | Longer Wax Lake pilot | Passed (10 effective years; 138 avulsions) |
+| 1,000-effective-year Wax Lake pilot | Completed (200 effective years of spin-up; 5,663 avulsions, including 4,412 after spin-up) |
 | Long-duration, physically parameterized comparisons | Planned |
 
 ### Data setup
@@ -143,7 +152,7 @@ python experiments/run_observed_deltas.py run --years 0.2
 
 These are controlled geometry-only pilots with the original idealized physical parameters. They are not calibrated simulations of individual rivers. Longer experiments require assessment of discharge, sediment supply, spatial resolution, spin-up and routing sensitivity.
 
-The runner supports periodic progress reports, full-state restart checkpoints and independent parallel delta simulations (\x60--jobs N\x60). See [observed-domain physical experiments](docs/OBSERVED_DELTA_PHYSICS.md) for numerical assumptions, validation gates and resume commands.
+The runner supports periodic progress reports, full-state restart checkpoints and independent parallel delta simulations (`--jobs N`). The [eight-delta batch launcher](experiments/run_remaining_deltas.sh) uses the Wax Lake pilot settings for the remaining observed domains. See [observed-domain physical experiments](docs/OBSERVED_DELTA_PHYSICS.md) for numerical assumptions, validation gates and restart details.
 
 ### Run the comparison models
 
