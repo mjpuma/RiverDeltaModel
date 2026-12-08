@@ -11,7 +11,7 @@ RiverDeltaModel is a computational model for exploring how river-delta channels 
 
 **Ongoing work tests which statistical properties of river-delta networks reflect formative processes, and which can arise from network geometry alone.** A particular focus is Hack-like scaling—the relationship between downstream channel length and the area nourished by distributary branches—and whether it can distinguish physically guided channel growth from random network formation.
 
-Preliminary analyses, supported by the code in [`paper/signatures/`](paper/signatures/), suggest three findings:
+Preliminary analyses, supported by the code in [`manuscripts/network_signatures/`](manuscripts/network_signatures/), suggest three findings:
 
 - **Similar scaling can emerge from different growth mechanisms.** Networks traced by the model's avulsing channel show a Hack-like exponent near 0.58, while directed random-walk networks produce comparable exponents.
 - **Comparisons with real deltas reinforce that ambiguity.** In nine mapped river-dominated deltas, both density-matched random networks and networks grown in a Laplace field can reproduce observed Hack-like exponents.
@@ -19,7 +19,7 @@ Preliminary analyses, supported by the code in [`paper/signatures/`](paper/signa
 
 These are **preliminary findings from a manuscript in development**, not yet published conclusions. The broader aim is to identify network metrics that carry interpretable information about delta formation, using process-based simulations, carefully matched null models, and observed channel networks. The work also examines how network density, delta boundaries, and breaks in scaling affect interpretation.
 
-The relevant numerical experiments, null models, network comparisons, and figure-generation scripts are in [`paper/`](paper/) and [`paper/signatures/`](paper/signatures/). Earlier model development also investigated channel residence time and its connection to stratigraphic architecture; this remains part of the model's scientific foundation.
+The simulations are in [`experiments/`](experiments/), statistical methods in [`analysis/`](analysis/), comparison models in [`network_models/`](network_models/), and figure scripts in [`manuscripts/`](manuscripts/). Earlier model development also investigated channel residence time and its connection to stratigraphic architecture; this remains part of the model's scientific foundation.
 
 ## Model capabilities
 
@@ -92,15 +92,30 @@ The test suite checks numerical agreement against a stored Fortran reference run
 
 | Location | Purpose |
 |---|---|
-| [\`src/deltamodel/\`](src/deltamodel/) | Python model, numerical kernel, interface, and channel-history utilities |
-| [\`paper/\`](paper/) | Current simulations, quantitative analysis, and figures |
-| [\`paper/signatures/\`](paper/signatures/) | Network statistics, null models, and comparisons with mapped deltas |
+| [`src/deltamodel/`](src/deltamodel/) | Physical model: `model.py` (parameters and interface), `physics.py` (hydraulics, sediment, avulsion and stratigraphy), `history.py` (channel history) |
+| [`experiments/`](experiments/) | Domain comparisons and sensitivity experiments |
+| [`analysis/`](analysis/) | Residence times, reworking, compensation and network statistics |
+| [`network_models/`](network_models/) | Random-walk comparison models and observed-delta comparisons |
+| [`manuscripts/`](manuscripts/) | Separate stratigraphy and network-signature figure workflows and results |
 | [\`examples/\`](examples/) | Example model visualization |
 | [\`tests/\`](tests/) | Regression and validation tests |
 | [\`fortran/\`](fortran/) | Fortran implementation for reproducibility and comparison |
 | [**Model Development Guide**](docs/MODEL_DEVELOPMENT.md) | Governing equations, numerical methods, Python–Fortran code examples, implementation notes, and technical history |
 
 The Python and Fortran implementations have been compared using matched initial conditions, including a full 710-effective-year run. Detailed numerical formulation and development notes are available in the [Model Development Guide](docs/MODEL_DEVELOPMENT.md).
+
+### Research workflows
+
+Install analysis dependencies with `pip install -e ".[research]"`.
+
+- `python experiments/run_domain_comparison.py semicircle` runs the 5 km semicircular case; omit the case name to run all four domain cases.
+- `python experiments/run_robustness.py` runs the sensitivity cases.
+- `python network_models/random_walk.py RUN.pkl OUT.pkl [seed] [uniform]` builds a random-walk comparison using a completed simulation.
+- `python network_models/observed_deltas.py` uses external DIDNT and Dong et al. data; see the script for required environment variables.
+- `python manuscripts/stratigraphy/make_stratigraphy_figures.py` generates stratigraphy figures.
+- `python manuscripts/network_signatures/make_network_figures.py` and `make_short_paper_figures.py` generate the network manuscript figures. See their docstrings for required runs and inputs.
+
+Simulations are saved under `experiments/runs/` and signature runs under `experiments/runs/signatures/`. Set `DELTA_RUNS` and `SIG_RUNS` to use existing run directories. Previously generated local runs under `paper/runs/` and `paper/signatures/runs/` are not deleted or moved by this repository change; point these variables at those directories if needed.
 
 ## Background and citation
 

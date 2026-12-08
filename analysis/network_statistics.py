@@ -1,14 +1,16 @@
 """Summary statistics of one run for the signatures paper: T_fv=1, the exponent of the
 mean residence-time distribution, Hack-like scaling, reworking and channel overlap, and
-the compensation index. Uses paper/analysis.py."""
+the compensation index. Uses analysis/delta_statistics.py."""
 import os
 import sys
 
 import numpy as np
 from scipy import optimize
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from analysis import (Case, chi_with_range, compensation, hack, hack_exponent,  # noqa: E402
+if __name__ == "__main__":
+    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+from analysis.delta_statistics import (Case, chi_with_range, compensation, hack, hack_exponent,  # noqa: E402
                       kappa_fit, reworking)
 
 FRACS = (0.035, 0.174, 0.35)

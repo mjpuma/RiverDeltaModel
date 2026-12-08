@@ -1,8 +1,8 @@
 """Figures 2-12 of version 2 of Puma et al. (arXiv:1606.04558), and every number quoted in
-the text (paper/figures/results.json).
+the text (manuscripts/stratigraphy/figures/results.json).
 
-    python paper/run_paper.py        # the simulations (paper/runs/)
-    python paper/figures.py
+    python experiments/run_domain_comparison.py        # the simulations (experiments/runs/)
+    python manuscripts/stratigraphy/make_stratigraphy_figures.py
 
 The main configuration is the semicircular delta plain with an open shoreline; the
 rectangle of version 1 is used to show the effect of its side walls.
@@ -18,12 +18,12 @@ import numpy as np
 from matplotlib.colors import ListedColormap
 from scipy import optimize, stats
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from analysis import (Case, boundary_stats, chi_with_range, compensation, exceedance,  # noqa: E402
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+from analysis.delta_statistics import (Case, boundary_stats, chi_with_range, compensation, exceedance,  # noqa: E402
                       hack, hack_exponent, kappa_fit, residence_vs_thickness, reworking)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-RUNS = os.environ.get("DELTA_RUNS", os.path.join(HERE, "runs"))
+RUNS = os.environ.get("DELTA_RUNS", os.path.abspath(os.path.join(HERE, "..", "..", "experiments", "runs")))
 OUT = os.environ.get("DELTA_FIGS", os.path.join(HERE, "figures"))
 
 INK, MUTED, GRID = "#1f2328", "#57606a", "#d0d7de"

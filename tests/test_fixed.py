@@ -114,8 +114,8 @@ def test_null_model(semi_run):
     on land until they end on the shoreline, moving away from the source at every step."""
     import os
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "paper", "signatures"))
-    from null_model import random_walk_null
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+    from network_models.random_walk import random_walk_null
     from deltamodel.history import channel_paths
     p, r = semi_run
     for uniform in (False, True):

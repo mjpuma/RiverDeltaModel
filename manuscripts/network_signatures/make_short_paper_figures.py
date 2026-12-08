@@ -1,12 +1,12 @@
 """Figures 1-4 of the short paper on Hack-like scaling in deltas, and the numbers it quotes
-(added to paper/signatures/figures/results.json under "short").
+(added to manuscripts/network_signatures/figures/results.json under "short").
 
     DELTA_RUNS=...  SIG_RUNS=...  SIG_CACHE=.../summaries.pkl  REAL_JSON=.../real_deltas.json \
     DONG_BREAKS=.../Break4.csv (Dong et al. 2026 code archive) \
-    EXTRA_JSON=a.json,b.json (real_deltas.py --extra) SPREAD_JSON=... (real_deltas.py --spread) DIDNT_DIR=... DONG_CSV=... OUTLETS_DIR=... \
-        python paper/signatures/short_figures.py
+    EXTRA_JSON=a.json,b.json (observed_deltas.py --extra) SPREAD_JSON=... (real_deltas.py --spread) DIDNT_DIR=... DONG_CSV=... OUTLETS_DIR=... \
+        python manuscripts/network_signatures/make_short_paper_figures.py
 
-Uses the statistics cached by figures.py (summaries.pkl) and the output of real_deltas.py.
+Uses the statistics cached by make_network_figures.py (summaries.pkl) and the output of observed_deltas.py.
 """
 import json
 import os
@@ -18,16 +18,16 @@ import numpy as np
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, ".."))
-import figures as F                                                   # noqa: E402  (paper/figures.py)
-from analysis import Case                                             # noqa: E402
-from metrics import FRACS, NullCase                                   # noqa: E402
-from real_deltas import break_fit                                     # noqa: E402
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, ROOT)
+from manuscripts.stratigraphy import make_stratigraphy_figures as F
+from analysis.delta_statistics import Case                                             # noqa: E402
+from analysis.network_statistics import FRACS, NullCase                                   # noqa: E402
+from network_models.observed_deltas import break_fit                                     # noqa: E402
 
 plt = F.plt
-RUNS = os.environ.get("DELTA_RUNS", os.path.join(HERE, "..", "runs"))
-SIG = os.environ.get("SIG_RUNS", os.path.join(HERE, "runs"))
+RUNS = os.environ.get("DELTA_RUNS", os.path.join(ROOT, "experiments", "runs"))
+SIG = os.environ.get("SIG_RUNS", os.path.join(ROOT, "experiments", "runs", "signatures"))
 OUT = os.environ.get("SHORT_FIGS", os.path.join(HERE, "figures", "short"))
 F.OUT = OUT
 MODEL, NULL_R, NULL_U = "model", "null, same avulsion sites", "null, sites uniform along the channel"
@@ -213,7 +213,7 @@ KINDS = [("dense", "random, with loops", ORANGE_), ("tree", "random trees", GREY
 
 def fig3(real, extra, spread, res, map_delta="Mossy", seed=3):
     """Real deltas against the comparison networks grown in their outlines."""
-    import real_deltas as R
+    from network_models import observed_deltas as R
     from scipy import ndimage
     from scipy.stats import binomtest
     for n in real:

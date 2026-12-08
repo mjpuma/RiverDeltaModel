@@ -16,3 +16,12 @@ paper/signatures/runs/
 paper/signatures/figures/summaries.pkl
 !paper/signatures/figures/*.png
 !paper/signatures/figures/short/*.png
+
+# Research run outputs and local manuscript build files
+experiments/runs/
+manuscripts/stratigraphy/build/
+manuscripts/network_signatures/build/
+manuscripts/network_signatures/figures/summaries.pkl
+!manuscripts/stratigraphy/figures/*.png
+!manuscripts/network_signatures/figures/*.png
+!manuscripts/network_signatures/figures/short/*.png

@@ -1,0 +1,1 @@
+"""Stratigraphy manuscript figures."""

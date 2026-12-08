@@ -20,7 +20,7 @@ network drawn at half the apex width on each side plus the enclosed islands), so
 exponents can be compared with the nulls' and with those reported by Dong et al. (2026).
 
     DIDNT_DIR=.../DIDNT DONG_CSV=.../master_text.csv OUTLETS_DIR=.../outlet_metrics \
-        python paper/signatures/real_deltas.py [delta ...]
+        python network_models/observed_deltas.py [delta ...]
 
 The input data are not part of this repository: DIDNT (Hariharan et al., 2022) and the
 supplementary data and code of Dong et al. (2026).
@@ -613,7 +613,7 @@ def main(names, n_null=40, seed=0):
     didnt = os.environ["DIDNT_DIR"]
     master = pd.read_csv(os.environ["DONG_CSV"])
     outlets_dir = os.environ["OUTLETS_DIR"]
-    out_dir = os.environ.get("SIG_FIGS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures"))
+    out_dir = os.environ.get("SIG_FIGS", os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "manuscripts", "network_signatures", "figures")))
     os.makedirs(out_dir, exist_ok=True)
     res = {}
     rng = np.random.default_rng(seed)
@@ -764,8 +764,8 @@ if __name__ == "__main__":
 def figure(json_path, results_path, maps=("Yukon", "Mossy", "Lena"), seed=3):
     """Figure 7 of the signatures paper and the numbers quoted in its text (added to
     results.json under "real_deltas")."""
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    import figures as F
+    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+    from manuscripts.stratigraphy import make_stratigraphy_figures as F
     from scipy.stats import binomtest
     plt = F.plt
     r = json.load(open(json_path))

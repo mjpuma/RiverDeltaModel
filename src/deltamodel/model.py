@@ -11,7 +11,7 @@ intermittency I_tavg converts to calendar years).
 from dataclasses import dataclass, field
 import numpy as np
 
-from ._kernel import run_kernel
+from .physics import run_physics
 
 
 @dataclass
@@ -195,7 +195,7 @@ def run(p: Params = None, eta0=None, seed=None, save_snapshots=False, nvis=100,
     xmax, ymax, imidx, active, terminal = geometry(p)
     if eta0.shape != (xmax, ymax + 1):
         raise ValueError(f"eta0 must be {(xmax, ymax + 1)} for this domain")
-    out = run_kernel(
+    out = run_physics(
         eta0, active, terminal, xmax, ymax, imidx, c["a"], c["qw0"], c["qs0"], c["B"],
         c["tmax"], c["teq"], c["dtmax"], c["dtmin"], c["dtredu"], c["dtprint"], c["dtmax"],
         c["dtprint2"], c["dtprint2"], c["dtprint3"], c["dtprint3"], c["I_tavg"], c["sec_yr"],

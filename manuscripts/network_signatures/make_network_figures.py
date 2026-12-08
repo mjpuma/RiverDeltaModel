@@ -1,9 +1,9 @@
 """Figures 1-6 and S1 of the signatures paper, and every number quoted in its text
 (results.json).
 
-    DELTA_RUNS=...  (paper/run_paper.py: semicircle, semicircle_large, rectangle)
-    SIG_RUNS=...    (run_robustness.py and null_model.py output)
-    python paper/signatures/figures.py
+    DELTA_RUNS=...  (experiments/run_domain_comparison.py: semicircle, semicircle_large, rectangle)
+    SIG_RUNS=...    (experiments/run_robustness.py and network_models/random_walk.py output)
+    python manuscripts/network_signatures/make_network_figures.py
 
 The question: which statistical signatures of a delta's channel come from the timing and
 location of avulsions, which from the topography that steers new channels, and which from
@@ -18,15 +18,15 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, ".."))
-import figures as F                                                       # noqa: E402
-from analysis import Case, boundary_stats, exceedance, residence_vs_thickness  # noqa: E402
-from metrics import FRACS, NullCase, stretched, summarize                 # noqa: E402
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, ROOT)
+from manuscripts.stratigraphy import make_stratigraphy_figures as F
+from analysis.delta_statistics import Case, boundary_stats, exceedance, residence_vs_thickness  # noqa: E402
+from analysis.network_statistics import FRACS, NullCase, stretched, summarize                 # noqa: E402
 
 plt = F.plt
-RUNS = os.environ.get("DELTA_RUNS", os.path.join(HERE, "..", "runs"))
-SIG = os.environ.get("SIG_RUNS", os.path.join(HERE, "runs"))
+RUNS = os.environ.get("DELTA_RUNS", os.path.join(ROOT, "experiments", "runs"))
+SIG = os.environ.get("SIG_RUNS", os.path.join(ROOT, "experiments", "runs", "signatures"))
 F.OUT = os.environ.get("SIG_FIGS", os.path.join(HERE, "figures"))
 INK, MUTED, BLUE, ORANGE, AQUA, YELLOW = F.INK, F.MUTED, F.BLUE, F.ORANGE, F.AQUA, F.YELLOW
 GREY = "#8c959f"

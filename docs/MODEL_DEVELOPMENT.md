@@ -2,7 +2,7 @@
 
 This document describes how the model's physical processes are represented numerically and where their calculations are implemented in the Python and Fortran codebases. It is intended for researchers reproducing results, extending model physics, or comparing implementations. The [main README](../README.md) covers model scope, installation, usage, and research applications.
 
-The Python implementation is in [`src/deltamodel/_kernel.py`](../src/deltamodel/_kernel.py), with parameters, geometry and the public interface in [`model.py`](../src/deltamodel/model.py). The Fortran implementation is centered on [`fortran/delta5_main.f95`](../fortran/delta5_main.f95) and its numerical subroutines. The two implementations share the historical rectangular-domain formulation; the Python interface additionally provides a semicircular domain. Expressions below document the **implemented model**, including its effective-time conventions and discretization.
+The Python implementation is in [`src/deltamodel/physics.py`](../src/deltamodel/physics.py), with parameters, geometry and the public interface in [`model.py`](../src/deltamodel/model.py). The Fortran implementation is centered on [`fortran/delta5_main.f95`](../fortran/delta5_main.f95) and its numerical subroutines. The two implementations share the historical rectangular-domain formulation; the Python interface additionally provides a semicircular domain. Expressions below document the **implemented model**, including its effective-time conventions and discretization.
 
 ## 1. Grid, variables and numerical workflow
 
@@ -52,7 +52,7 @@ H_{\rm norm}=
 \left(\frac{k_s^{1/3}q_w^2}{\alpha_r^2gS}\right)^{3/10}.
 $$
 
-**Python** — [`_backwater`](../src/deltamodel/_kernel.py#L56-L90), representative implementation:
+**Python** — [`_backwater`](../src/deltamodel/physics.py#L56-L90), representative implementation:
 
 ```python
 Fr2_p = qw ** 2.0 / g / (H_temp ** 3.0)
@@ -96,7 +96,7 @@ q_*=
 q_s=D\sqrt{RgD}\;q_*.
 $$
 
-**Python** — [transport loop](../src/deltamodel/_kernel.py#L401-L417):
+**Python** — [transport loop](../src/deltamodel/physics.py#L401-L417):
 
 ```python
 Cf = (1.0 / alpha_r ** 2.0) * (H[k] / ks) ** (-1.0 / 3.0)
@@ -134,7 +134,7 @@ $$
 
 the terminal cell uses $q_{s,k-1}-q_{s,k}$. The source sediment supply provides the upstream boundary flux.
 
-**Python** — [Exner update](../src/deltamodel/_kernel.py#L419-L452):
+**Python** — [Exner update](../src/deltamodel/physics.py#L419-L452):
 
 ```python
 qt_dif = a_u * (qtback - qt_now) + (1.0 - a_u) * (qt_now - qtfrnt)
@@ -172,7 +172,7 @@ $$
 
 where `fine_dep` is the fine-sediment deposition rate calculated from the model parameters. The increment updates both bed and levee elevation. Accumulated deposition is also passed to the stratigraphy bookkeeping.
 
-**Python** — [floodplain loop](../src/deltamodel/_kernel.py#L483-L492):
+**Python** — [floodplain loop](../src/deltamodel/physics.py#L483-L492):
 
 ```python
 subside_now = subside * dt / I_tavg
@@ -204,7 +204,7 @@ $$
 
 Available neighbors are screened for domain boundaries and already occupied channel cells. A successful test initiates a new downstream channel route, after which the code checks channel depth and imposes a small positive incising slope where necessary.
 
-**Python** — [avulsion test](../src/deltamodel/_kernel.py#L494-L515):
+**Python** — [avulsion test](../src/deltamodel/physics.py#L494-L515):
 
 ```python
 L_act = _next_len(i, j, i_act, j_act, L)
@@ -224,24 +224,24 @@ if (S(itemp0) /= -999.d0) then
 endif
 ```
 
-The source also handles cases with no free neighbor and chooses the actual axial or diagonal distance along the existing channel. See [`slope5.f95`](../fortran/slope5.f95), [`_slope5`](../src/deltamodel/_kernel.py#L17-L29), [`_boxed_in`](../src/deltamodel/_kernel.py#L31-L44), and the channel-building loops.
+The source also handles cases with no free neighbor and chooses the actual axial or diagonal distance along the existing channel. See [`slope5.f95`](../fortran/slope5.f95), [`_slope5`](../src/deltamodel/physics.py#L17-L29), [`_boxed_in`](../src/deltamodel/physics.py#L31-L44), and the channel-building loops.
 
 ## 7. Three-dimensional stratigraphy and channel history
 
 The model records net aggradation between avulsions and creates a new layer when the channel configuration changes. Erosion removes thickness from the top of a column, proceeding into deeper layers as necessary; incision is recorded as an actual removed thickness rather than a nominal channel depth. Every stratigraphic column can be checked against the corresponding modeled bed elevation after accounting for subsidence.
 
-Implementation: **Python** [`_strat3d` and `_incise`](../src/deltamodel/_kernel.py#L106-L162); **Fortran** [`strat3D.f95`](../fortran/strat3D.f95) and [`incise.f95`](../fortran/incise.f95). Residence-time and revisit records are managed in [`tim_visit.f95`](../fortran/tim_visit.f95) and the Python kernel; reconstructed paths are available through [`history.py`](../src/deltamodel/history.py). Python runs can omit the stratigraphic arrays with `run(..., stratigraphy=False)` without changing bed evolution.
+Implementation: **Python** [`_strat3d` and `_incise`](../src/deltamodel/physics.py#L106-L162); **Fortran** [`strat3D.f95`](../fortran/strat3D.f95) and [`incise.f95`](../fortran/incise.f95). Residence-time and revisit records are managed in [`tim_visit.f95`](../fortran/tim_visit.f95) and the Python physics module; reconstructed paths are available through [`history.py`](../src/deltamodel/history.py). Python runs can omit the stratigraphic arrays with `run(..., stratigraphy=False)` without changing bed evolution.
 
 ## 8. Reproducibility and implementation map
 
 | Calculation | Python | Fortran |
 |---|---|---|
 | Parameters and initial bed | [`model.py`](../src/deltamodel/model.py) | [`delta5_main.f95`](../fortran/delta5_main.f95), [`bed_elev.f95`](../fortran/bed_elev.f95) |
-| Neighbor slopes and channel routing | [`_kernel.py`](../src/deltamodel/_kernel.py) | [`slope5.f95`](../fortran/slope5.f95), [`delta5_main.f95`](../fortran/delta5_main.f95) |
-| Hydraulics | [`_backwater`](../src/deltamodel/_kernel.py#L56-L90) | [`backwater.f95`](../fortran/backwater.f95), [`incise_H.f95`](../fortran/incise_H.f95) |
-| Transport, Exner, avulsion | [`run_kernel`](../src/deltamodel/_kernel.py#L172-L735) | [`delta5_main.f95`](../fortran/delta5_main.f95) |
-| Floodplain sedimentation | [`_kernel.py`](../src/deltamodel/_kernel.py#L483-L492) | [`sedplain.f95`](../fortran/sedplain.f95) |
-| Incision and stratigraphy | [`_kernel.py`](../src/deltamodel/_kernel.py#L106-L162) | [`incise.f95`](../fortran/incise.f95), [`strat3D.f95`](../fortran/strat3D.f95) |
+| Neighbor slopes and channel routing | [`physics.py`](../src/deltamodel/physics.py) | [`slope5.f95`](../fortran/slope5.f95), [`delta5_main.f95`](../fortran/delta5_main.f95) |
+| Hydraulics | [`_backwater`](../src/deltamodel/physics.py#L56-L90) | [`backwater.f95`](../fortran/backwater.f95), [`incise_H.f95`](../fortran/incise_H.f95) |
+| Transport, Exner, avulsion | [`run_physics`](../src/deltamodel/physics.py#L172-L735) | [`delta5_main.f95`](../fortran/delta5_main.f95) |
+| Floodplain sedimentation | [`physics.py`](../src/deltamodel/physics.py#L483-L492) | [`sedplain.f95`](../fortran/sedplain.f95) |
+| Incision and stratigraphy | [`physics.py`](../src/deltamodel/physics.py#L106-L162) | [`incise.f95`](../fortran/incise.f95), [`strat3D.f95`](../fortran/strat3D.f95) |
 
 Use `python -m pytest tests` for regression checks. The repository includes [a fixed initial bed and stored 30-year reference output](../tests/data), with tests for Python–Fortran agreement, stratigraphic mass balance, history and domain behavior. The main README records longer-run validation results. These checks establish cross-implementation numerical agreement for the tested configurations; they are not a substitute for calibration or independent validation against field observations.
 
@@ -249,7 +249,7 @@ Use `python -m pytest tests` for regression checks. The repository includes [a f
 
 ## Appendix — implementation refinements and technical history (2026)
 
-The Python translation was initially checked line by line against the 2007 Fortran program and reproduced its behavior. Cross-implementation review subsequently identified nine numerical or bookkeeping cases that were revised consistently in both implementations. Source markers are `Correction N (2026)` in `fortran/` and `_fix N` in `src/deltamodel/_kernel.py`. This section documents those changes for reproducibility; the scientific formulation and ongoing research are discussed above.
+The Python translation was initially checked line by line against the 2007 Fortran program and reproduced its behavior. Cross-implementation review subsequently identified nine numerical or bookkeeping cases that were revised consistently in both implementations. Source markers are `Correction N (2026)` in `fortran/` and `_fix N` in `src/deltamodel/physics.py`. This section documents those changes for reproducibility; the scientific formulation and ongoing research are discussed above.
 
 1. **Constrained sediment flux.** When the nonnegative-bed condition limits erosion, recomputing downstream sediment flux from Exner balance requires the denominator $1-2a_u$. The corrected inversion retains the appropriate sign for full upwinding.
 2. **Flat reaches during channel construction.** When the new course needs an imposed `S_incise`, the bed drop is now based on the length of the step actually taken, including diagonal steps.

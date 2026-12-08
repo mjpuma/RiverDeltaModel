@@ -1,7 +1,7 @@
 """Simulations for version 2 of Puma et al. (arXiv:1606.04558).
 
-    python paper/run_paper.py                    # all cases, written to paper/runs/<case>.pkl
-    python paper/run_paper.py semicircle         # one case
+    python experiments/run_domain_comparison.py                    # all cases, written to experiments/runs/<case>.pkl
+    python experiments/run_domain_comparison.py semicircle         # one case
 
 semicircle       : land within L = 5 km of the source, open shoreline on the arc,
                    14,200 yr (710 flood years). The main configuration of version 2.

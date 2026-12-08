@@ -1,5 +1,5 @@
 """
-Time-stepping kernel of the delta model: a port of delta5_main.f95 (May 2007) and its
+Time-stepping physics of the delta model: a port of delta5_main.f95 (May 2007) and its
 subroutines (slope5, backwater, incise_H, sedplain, strat3D, incise, tim_visit), with
 the corrections of 2026 (marked `_fix N`, as listed in the README).
 
@@ -169,7 +169,7 @@ def _next_len(i, j, i2, j2, L):
 
 
 @njit(cache=True)
-def run_kernel(eta0, active, terminal, xmax, ymax, imidx, a,
+def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
                qw_zero0, qs_zero0, B_width0,
                tmax, teq, dtmax, dtmin, dtredu, dtprint, tprint0, tprint2_0, dtprint2,
                tprint3_0, dtprint3, I_tavg, sec_yr, beta, g, D, R, lam, taustar_c, n,

@@ -14,7 +14,7 @@ angle. The channel ends when it reaches a shoreline cell, as in the model.
 Comparing the model with the null separates what comes from the timing and location of
 avulsions from what comes from the topography that steers the new channels.
 
-    python paper/signatures/null_model.py RUN.pkl OUT.pkl [seed] [uniform]
+    python network_models/random_walk.py RUN.pkl OUT.pkl [seed] [uniform]
 """
 import pickle
 import sys
@@ -48,7 +48,7 @@ def _walk(start, r_of, active, shore, rng, avoid=None, exclude=()):
 
 def random_walk_null(p, r, seed=0, uniform_sites=False):
     """Null run with the avulsion times and radii of run r. Returns an object with the
-    fields paper/analysis.py uses (paths are stored like the model's path log).
+    fields analysis/delta_statistics.py uses (paths are stored like the model's path log).
     uniform_sites=True also replaces the avulsion sites: each avulsion leaves the current
     path at a cell chosen with equal probability along it (shoreline cell excluded)."""
     rng = np.random.default_rng(seed)

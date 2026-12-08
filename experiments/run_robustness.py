@@ -1,9 +1,9 @@
 """Robustness runs for the signatures paper: the 5 km semicircle with other initial beds
 and with other values of the avulsion threshold and the floodplain deposition rate.
 
-    DELTA_RUNS=/path python paper/signatures/run_robustness.py [case ...]
+    SIG_RUNS=/path python experiments/run_robustness.py [case ...]
 
-Each run takes about 6 minutes on one core. The base case is paper/run_paper.py's
+Each run takes about 6 minutes on one core. The base case is experiments/run_domain_comparison.py's
 "semicircle" (seed 2026, beta = 1, floodplain deposition 0.5 x subsidence). These runs skip
 the stratigraphy record, which does not affect the bed, and keep the bed every 20 yr for
 the compensation analysis.
@@ -17,7 +17,7 @@ import numpy as np
 
 from deltamodel import Params, initial_bed, run
 
-OUT = os.environ.get("DELTA_RUNS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs"))
+OUT = os.environ.get("SIG_RUNS", os.environ.get("DELTA_RUNS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "runs", "signatures")))
 QS = 0.0025 / (50 * 71) * np.pi * 50 ** 2 / 2       # same supply per unit area as version 1
 
 CASES = {
