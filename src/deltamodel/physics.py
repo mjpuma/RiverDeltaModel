@@ -1,10 +1,9 @@
 """
 Time-stepping physics of the delta model: a port of delta5_main.f95 (May 2007) and its
-subroutines (slope5, backwater, incise_H, sedplain, strat3D, incise, tim_visit), with
-the corrections of 2026 (marked `_fix N`, as listed in the README).
+subroutines (slope5, backwater, incise_H, sedplain, strat3D, incise, tim_visit), with equivalent numerical methods.
 
 Arrays use the Fortran 1-based indices (index 0 unused) so the code can be read side by
-side with fortran/. For legacy domains, the order of floating-point operations follows the corrected
+side with fortran/. For legacy domains, the order of floating-point operations follows the
 Fortran. The custom-domain routing branch is experimental.
 """
 import numpy as np
@@ -170,8 +169,22 @@ def _next_len(i, j, i2, j2, L):
     return L[1]
 
 
+
+# Ordered, versioned checkpoint state. Includes accumulators and mutable buffers,
+# not merely the final bed or the current channel.
+STATE_NAMES = (
+    "nx", "ny", "L", "ci", "cj", "S", "eta", "levee", "old_eta", "old_levee", "Hij", "qsij", 
+    "delta_agg", "delta_eta", "delta_strat", "Havg", "Navg", "latbond", "top_lay", "last_t", 
+    "last_t2", "visit", "visit2", "flag_visit", "flag_visit2", "visit_num", "visit_num2", "Tv", 
+    "Tv2", "vis_over", "nlay", "strat", "sed_typ", "sed_tim", "ncell", "S_act", "dL_act", "chan", 
+    "H", "qt", "S_index", "eta_act", "old_eta_act", "levee_act", "old_levee_act", "i_vec", "j_vec", 
+    "nav_cap", "avul_out", "num_avul", "avul_ind", "hist_cap", "hist", "nhist", "nprint_cap", 
+    "snap", "snap_t", "nsnap", "qcols", "nq_cap", "qout", "i_out", "status", "qw_zero", "qs_zero", 
+    "B_width", "num_act", "H_0", "t", "tprint", "tprint2", "tprint3", "istorm", "next_t", 
+)
+
 @njit(cache=True)
-def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
+def _initialize(eta0, active, terminal, xmax, ymax, imidx, a,
                qw_zero0, qs_zero0, B_width0,
                tmax, teq, dtmax, dtmin, dtredu, dtprint, tprint0, tprint2_0, dtprint2,
                tprint3_0, dtprint3, I_tavg, sec_yr, beta, g, D, R, lam, taustar_c, n,
@@ -356,11 +369,41 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
     istorm = 1
     next_t = np.array([0.0, 0.0, tmax])
 
+    return (
+        nx, ny, L, ci, cj, S, eta, levee, old_eta, old_levee, Hij, qsij, delta_agg, delta_eta, 
+        delta_strat, Havg, Navg, latbond, top_lay, last_t, last_t2, visit, visit2, flag_visit, 
+        flag_visit2, visit_num, visit_num2, Tv, Tv2, vis_over, nlay, strat, sed_typ, sed_tim, 
+        ncell, S_act, dL_act, chan, H, qt, S_index, eta_act, old_eta_act, levee_act, old_levee_act, 
+        i_vec, j_vec, nav_cap, avul_out, num_avul, avul_ind, hist_cap, hist, nhist, nprint_cap, 
+        snap, snap_t, nsnap, qcols, nq_cap, qout, i_out, status, qw_zero, qs_zero, B_width, 
+        num_act, H_0, t, tprint, tprint2, tprint3, istorm, next_t, 
+    )
+
+
+@njit(cache=True)
+def _advance(eta0, active, terminal, xmax, ymax, imidx, a,
+               qw_zero0, qs_zero0, B_width0,
+               tmax, teq, dtmax, dtmin, dtredu, dtprint, tprint0, tprint2_0, dtprint2,
+               tprint3_0, dtprint3, I_tavg, sec_yr, beta, g, D, R, lam, taustar_c, n,
+               alpha_r, ks, alpha_so, alpha_sa, S_incise, H_down, sea_rise, subside,
+               fine_dep, a_u, small, save_snapshots, nlay0, nvis, strat_on,
+               custom, source_j, rank, state, step_budget):
+    (
+        nx, ny, L, ci, cj, S, eta, levee, old_eta, old_levee, Hij, qsij, delta_agg, delta_eta, 
+        delta_strat, Havg, Navg, latbond, top_lay, last_t, last_t2, visit, visit2, flag_visit, 
+        flag_visit2, visit_num, visit_num2, Tv, Tv2, vis_over, nlay, strat, sed_typ, sed_tim, 
+        ncell, S_act, dL_act, chan, H, qt, S_index, eta_act, old_eta_act, levee_act, old_levee_act, 
+        i_vec, j_vec, nav_cap, avul_out, num_avul, avul_ind, hist_cap, hist, nhist, nprint_cap, 
+        snap, snap_t, nsnap, qcols, nq_cap, qout, i_out, status, qw_zero, qs_zero, B_width, 
+        num_act, H_0, t, tprint, tprint2, tprint3, istorm, next_t, 
+    ) = state
     # ================= time loop =================
-    while True:
+    finished = False
+    for _step in range(step_budget):
         dt = dtmax
         t = t + dt
         if t > tmax:
+            finished = True
             break
         if t > next_t[istorm]:
             qw_zero = qw_zero0
@@ -491,6 +534,7 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
                         eta[ii, jj] = old_eta[ii, jj]
                         levee[ii, jj] = old_levee[ii, jj]
         if status != 0:
+            finished = True
             break
 
         # ---- floodplain (SEDPLAIN) and aggradation since the last avulsion ----
@@ -710,6 +754,34 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
             H[k] = 0.0
             qt[k] = 0.0
 
+    return finished, (
+        nx, ny, L, ci, cj, S, eta, levee, old_eta, old_levee, Hij, qsij, delta_agg, delta_eta, 
+        delta_strat, Havg, Navg, latbond, top_lay, last_t, last_t2, visit, visit2, flag_visit, 
+        flag_visit2, visit_num, visit_num2, Tv, Tv2, vis_over, nlay, strat, sed_typ, sed_tim, 
+        ncell, S_act, dL_act, chan, H, qt, S_index, eta_act, old_eta_act, levee_act, old_levee_act, 
+        i_vec, j_vec, nav_cap, avul_out, num_avul, avul_ind, hist_cap, hist, nhist, nprint_cap, 
+        snap, snap_t, nsnap, qcols, nq_cap, qout, i_out, status, qw_zero, qs_zero, B_width, 
+        num_act, H_0, t, tprint, tprint2, tprint3, istorm, next_t, 
+    )
+
+
+@njit(cache=True)
+def _finalize(eta0, active, terminal, xmax, ymax, imidx, a,
+               qw_zero0, qs_zero0, B_width0,
+               tmax, teq, dtmax, dtmin, dtredu, dtprint, tprint0, tprint2_0, dtprint2,
+               tprint3_0, dtprint3, I_tavg, sec_yr, beta, g, D, R, lam, taustar_c, n,
+               alpha_r, ks, alpha_so, alpha_sa, S_incise, H_down, sea_rise, subside,
+               fine_dep, a_u, small, save_snapshots, nlay0, nvis, strat_on,
+               custom, source_j, rank, state):
+    (
+        nx, ny, L, ci, cj, S, eta, levee, old_eta, old_levee, Hij, qsij, delta_agg, delta_eta, 
+        delta_strat, Havg, Navg, latbond, top_lay, last_t, last_t2, visit, visit2, flag_visit, 
+        flag_visit2, visit_num, visit_num2, Tv, Tv2, vis_over, nlay, strat, sed_typ, sed_tim, 
+        ncell, S_act, dL_act, chan, H, qt, S_index, eta_act, old_eta_act, levee_act, old_levee_act, 
+        i_vec, j_vec, nav_cap, avul_out, num_avul, avul_ind, hist_cap, hist, nhist, nprint_cap, 
+        snap, snap_t, nsnap, qcols, nq_cap, qout, i_out, status, qw_zero, qs_zero, B_width, 
+        num_act, H_0, t, tprint, tprint2, tprint3, istorm, next_t, 
+    ) = state
     # ---- end of run ----
     if strat_on:
         _strat3d(xmax, ymax, delta_strat, sed_typ, sed_tim, top_lay, strat, active, custom)   # _fix 4
@@ -750,3 +822,13 @@ def run_physics(eta0, active, terminal, xmax, ymax, imidx, a,
             depth_chan, depth_over, num_ch_lay, qout[:i_out + 1].copy(),
             snap[:min(nsnap, nprint_cap)].copy(), snap_t[:min(nsnap, nprint_cap)].copy(), nsnap,
             avul_ind[:num_avul].copy(), hist[:nhist].copy())
+
+
+def run_physics(*args, progress=None, progress_interval=30.0,
+                checkpoint=None, checkpoint_interval=300.0, resume=False,
+                chunk_steps=1000):
+    """Advance the compiled solver in blocks; managed execution never alters dt."""
+    from .execution import execute
+    return execute(args, progress=progress, progress_interval=progress_interval,
+                   checkpoint=checkpoint, checkpoint_interval=checkpoint_interval,
+                   resume=resume, chunk_steps=chunk_steps)

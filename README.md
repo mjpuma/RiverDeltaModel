@@ -114,7 +114,8 @@ The domains are network-derived nourishment areas, with mapped apex and shorelin
 | Physical model with irregular raster boundaries | Implemented; synthetic-domain tests passed |
 | Export and connectivity validation of nine observed domains | All nine passed |
 | Short physical simulation in Wax Lake | Passed (0.2 effective years; no avulsions) |
-| Short physical simulations across all nine domains | Under evaluation |
+| Short physical simulations across all nine domains | All nine passed (0.2 effective years) |
+| Longer Wax Lake pilot | Passed (10 effective years; 138 avulsions) |
 | Long-duration, physically parameterized comparisons | Planned |
 
 ### Data setup
@@ -142,7 +143,7 @@ python experiments/run_observed_deltas.py run --years 0.2
 
 These are controlled geometry-only pilots with the original idealized physical parameters. They are not calibrated simulations of individual rivers. Longer experiments require assessment of discharge, sediment supply, spatial resolution, spin-up and routing sensitivity.
 
-See [observed-domain physical experiments](docs/OBSERVED_DELTA_PHYSICS.md) for the numerical assumptions, outputs and validation gates.
+The runner supports periodic progress reports, full-state restart checkpoints and independent parallel delta simulations (\x60--jobs N\x60). See [observed-domain physical experiments](docs/OBSERVED_DELTA_PHYSICS.md) for numerical assumptions, validation gates and resume commands.
 
 ### Run the comparison models
 
